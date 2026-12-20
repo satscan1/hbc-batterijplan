@@ -256,7 +256,7 @@ def test_ha_country_and_options_migration():
     old = {"capaciteit": 9.0, "land": "be", "proefmodus_be": True, "contract_soort": "dag_nacht", "prijs_dag": 0.25895}
     new = const.migrate_options({"sensor_net": "sensor.p1"}, old)
     assert new == {"capaciteit": 9.0, "vlaanderen": True, "contract_soort": "vast", "tarief": "dubbel", "prijs_dag": 0.25895}
-    # Adrie: land nl, trial off -> stays off, contract becomes Fixed + dual rate, prices kept
+    # Example: land nl, trial off -> stays off, contract becomes Fixed + dual rate, prices kept
     new = const.migrate_options({}, {"land": "nl", "proefmodus_be": False, "contract_soort": "dag_nacht", "prijs_dag": 0.25895, "prijs_nacht": 0.23172})
     assert new == {"contract_soort": "vast", "tarief": "dubbel", "prijs_dag": 0.25895, "prijs_nacht": 0.23172}
     assert "vlaanderen" not in new
@@ -274,7 +274,7 @@ def test_contract_two_steps_and_migration():
     assert ic("vast", "enkel") == "vast" and ic("vast", "dubbel") == "dag_nacht" and ic("vast", None) == "vast"
     assert ic("dag_nacht", "enkel") == "dag_nacht"  # value of the first dev build, before it is migrated
     assert ic("", None) == "dynamisch" and ic(None, None) == "dynamisch"
-    assert mc("dag_nacht") == {"contract_soort": "vast", "tarief": "dubbel"}  # Adrie ends up on Fixed + dual rate
+    assert mc("dag_nacht") == {"contract_soort": "vast", "tarief": "dubbel"}  # ends up on Fixed + dual rate
     assert ic(mc("dag_nacht")["contract_soort"], mc("dag_nacht")["tarief"]) == "dag_nacht"  # same internal logic as before
     assert mc("vast") is None and mc("dynamisch") is None and mc(None) is None
     assert const.CONTRACTS == ["vast", "dynamisch"] and const.TARIFFS == ["enkel", "dubbel"]
@@ -354,7 +354,7 @@ def test_sim_summary_timeline_dal_block_and_day_part():
 
 def test_night_charge_decision_pays_threshold_and_flanders():
     d = vastsim.night_charge_decision
-    # Adrie: normal 0.24694, off-peak 0.21971 = 2.72 ct, HBC threshold 6 ct: does not pay, HBC stays on Self-consumption
+    # Example: normal 0.24694, off-peak 0.21971 = 2.72 ct, HBC threshold 6 ct: does not pay, HBC stays on Self-consumption
     ok, why, diff = d(off_peak=True, flanders=False, normal=0.24694, dal=0.21971, threshold_ct=6.0)
     assert (ok, why) == (False, "loont_niet") and diff == 2.72
     # above the threshold: charges

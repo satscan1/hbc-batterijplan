@@ -1,4 +1,4 @@
-// Versie: 12-11-2026 19:00 (compact hoofdscherm - statusregel, besparingslijn, dagen; Adrie 12-11-2026)
+// Versie: 12-11-2026 19:00 (compact hoofdscherm - statusregel, besparingslijn, dagen)
 // Project tag: [BATTERIJPLAN]
 // Drie proefkaarten voor het compacte hoofdscherm met vensters:
 //   batterijplan-regel-card      statusregel (modus, strategie, voorspelling, komend kwartier)

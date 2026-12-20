@@ -1,4 +1,4 @@
-// Versie: 12-11-2026 23:30 (één ideaal: tekst = groene lijn, gemiddelde; bedragregel van de kaart tot het weekbedrag er is; Adrie 12-11-2026)
+// Versie: 12-11-2026 23:30 (één ideaal: tekst = groene lijn, gemiddelde; bedragregel van de kaart tot het weekbedrag er is)
 // Project tag: [BATTERIJPLAN]
 // Kaart "capaciteit": per kalenderdag wat de dure kwartieren (HBC "high") netto nodig hadden naast wat de batterij
 // kon leveren. Neutraal: alleen tellingen, geen oordeel. Bron: sensor.batterijplan_capaciteitsadvies (attribuut reeks).
@@ -125,10 +125,10 @@
         o += '<text x="' + (L - 6) + '" y="' + (y(gv) + 4) + '" text-anchor="end" font-size="11" fill="#9ca3af">' + this._num(gv, 0) + '</text>';
       }
       o += area(nod, PAARS, 0.45);
-      // 14-11-2026 (Adrie): the battery is the constant, so it is drawn light (thin fill + line); 'needed' stays the eye-catcher
+      // 14-11-2026: the battery is the constant, so it is drawn light (thin fill + line); 'needed' stays the eye-catcher
       o += area(bes, GEEL, 0.22);
       o += '<path d="' + curve(bes) + '" fill="none" stroke="' + GEEL + '" stroke-width="1.5" stroke-opacity=".8"/>';
-      // 14-11-2026 (Adrie): the purple 'needed' line on top of the yellow, so it stays visible on days that needed less than the battery holds
+      // 14-11-2026: the purple 'needed' line on top of the yellow, so it stays visible on days that needed less than the battery holds
       o += '<path d="' + curve(nod) + '" fill="none" stroke="' + PAARS + '" stroke-width="2.2"/>';
       var gp = [];
       ideal.forEach(function (v, i) { if (v !== null) gp.push(pad(i, v)); });
@@ -151,7 +151,7 @@
       return o;
     }
     _perioden(p, t) {
-      // 14-11-2026 (Adrie): one row per period, newest first, trend first - how well the battery you had fitted that period
+      // 14-11-2026: one row per period, newest first, trend first - how well the battery you had fitted that period
       var self = this, lng = this._lng();
       var naam = function (k, pk) {
         if (k === 'maand') return new Date(+pk.slice(0, 4), +pk.slice(5, 7) - 1, 1).toLocaleDateString(lng, { month: 'short', year: 'numeric' });

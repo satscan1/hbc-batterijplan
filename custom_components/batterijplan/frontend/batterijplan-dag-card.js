@@ -1,4 +1,4 @@
-// Versie: 12-11-2026 18:00 (dagkaart vandaag - al bespaard / nog te verwachten / dagtotaal; Adrie 12-11-2026)
+// Versie: 12-11-2026 18:00 (dagkaart vandaag - al bespaard / nog te verwachten / dagtotaal)
 // Project tag: [BATTERIJPLAN]
 // Kaart "vandaag" (kalenderdag 00:00-24:00). Config: entity (sensor.batterijplan), taal: nl|en|de.
 // Al bespaard   = stand van sensor.batterijplan_meerwaarde nu minus de stand van vannacht 00:00 (recorder-statistiek).

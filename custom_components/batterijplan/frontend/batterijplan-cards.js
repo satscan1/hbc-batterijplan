@@ -1404,7 +1404,7 @@
   // plan points: [t, price_ct, kind, action_hbc, charge_hbc, action_plan, charge_plan, solar_kw, solar_kw_cautious]
   const planPunten = (pa) => { const v = arr(pa.punten); return Array.isArray(v) ? v : []; };
   const telActies = (pts, i) => { const tel = {}; pts.forEach((x) => { tel[x[i]] = (tel[x[i]] || 0) + 1; }); return tel; };
-  // 14-11-2026 (Adrie): the expected saving runs from now to the end of the plan; name that end (same as the plan card)
+  // 14-11-2026: the expected saving runs from now to the end of the plan; name that end (same as the plan card)
   function bpNogTot(pa) {
     const p = (pa && pa.punten) || [];
     if (!p.length) return t("Nog te besparen tot");
@@ -1412,7 +1412,7 @@
     if (e.getHours() !== 0 || e.getMinutes() !== 0) return t("Nog te besparen tot") + " " + e.toLocaleString(loc, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     return t("Nog te besparen tot") + " " + t("einde") + " " + (d.toDateString() === new Date().toDateString() ? t("vandaag") : d.toLocaleDateString(loc, { weekday: "long" })) + " (24:00)";
   }
-  // 14-11-2026 (Adrie): capacity experiment in the report — years (5), quarters as a year x Q1-Q4 grid (3 years), months of the running year
+  // 14-11-2026: capacity experiment in the report — years (5), quarters as a year x Q1-Q4 grid (3 years), months of the running year
   function bpCapRap(S) {
     const sw = S["switch.batterijplan_experiment_capaciteit"], c = S["sensor.batterijplan_capaciteitsadvies"];
     if (!sw || sw.state !== "on" || !c || !c.attributes.perioden) return null;

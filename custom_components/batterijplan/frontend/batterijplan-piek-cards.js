@@ -1,4 +1,4 @@
-// Versie: 16-11-2026 (Batterijplan 2.0.0-dev1, akkoord Adrie 16-11-2026)
+// Versie: 16-11-2026 (Batterijplan 2.0.0-dev1)
 // Project tag: [BATTERIJPLAN]
 // Twee kaarten voor het Vlaamse capaciteitstarief (alleen met de schakelaar Vlaanderen aan):
 //   custom:batterijplan-piek      "Piek deze maand": per dag de hoogste kwartierpiek (gevulde lijn) met de doelgrens (stippellijn),

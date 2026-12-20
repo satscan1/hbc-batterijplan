@@ -496,7 +496,7 @@ class BatterijplanPlanCard extends HTMLElement {
     const legAct = ['L', 'O', 'H', 'V', 'Z'].filter(k => toonP || k !== 'Z').map(k => i(ACT[k], NAAM[k])).join('');
     const pNu = pts.length ? pts[0][1] : null;
     const tEind = pts.length ? this._eind(pts[pts.length - 1][0]) : '';
-    // 14-11-2026 (Adrie): the figure runs from now to the end of the plan, so say until when (today or the named day)
+    // 14-11-2026: the figure runs from now to the end of the plan, so say until when (today or the named day)
     const tNog = (() => { if (!pts.length) return ''; const ls = pts[pts.length - 1][0], e = new Date((ls + 900) * 1000), d = new Date(ls * 1000);
       if (e.getHours() !== 0 || e.getMinutes() !== 0) return tEind;
       return T('einde') + ' ' + (d.toDateString() === new Date().toDateString() ? T('vandaag') : d.toLocaleDateString(LOC, { weekday: 'long' })) + ' (24:00)'; })();

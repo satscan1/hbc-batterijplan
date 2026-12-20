@@ -60,7 +60,7 @@ def _run(base: plan.PlanInput, day: dict[str, Any], marks: list[Any], cap: float
     """One replay of a day at one capacity: (earnings plan vs HBC alone, net cost of the plan).
 
     Net cost = cost of the plan minus the charge left at 24:00 valued at the lowest purchase price. This is the
-    plan against itself at another capacity, so it measures what capacity is worth (12-11-2026, akkoord Adrie).
+    plan against itself at another capacity, so it measures what capacity is worth (12-11-2026).
     The earnings against HBC alone are kept for the record but are not a capacity value: HBC alone uses a large
     battery poorly, so that difference grows with capacity for reasons that have nothing to do with the user.
     """
@@ -133,7 +133,7 @@ def advise(days: dict[str, dict[str, Any]]) -> dict[str, Any]:
     return res
 
 
-KEEP_DAYS = 5 * 366  # day records older than about 5 years are dropped (decision Adrie 14-11-2026)
+KEEP_DAYS = 5 * 366  # day records older than about 5 years are dropped (decision 14-11-2026)
 PERIOD_ROWS = {"week": 8, "maand": 12, "kwartaal": 12, "jaar": 5}  # quarters: 3 years for the report grid  # newest first, how many periods per kind
 
 

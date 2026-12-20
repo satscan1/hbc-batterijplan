@@ -215,7 +215,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.profile = profile.Profile.from_dict(data.get("profile"))
             self.cnt.update({k: v for k, v in (data.get("counter") or {}).items() if k in self.cnt})
             if not self.cnt.get("alleen_live"):
-                # 14-11-2026 (decision Adrie): the total only counts what was really steered (live). A total taken over
+                # 14-11-2026 (decision): the total only counts what was really steered (live). A total taken over
                 # from the YAML package also held shadow quarters from before Live; that part is taken out once.
                 if self.cnt["total"] - self.cnt["live"] > 0:
                     self.cnt["total"] = self.cnt["live"]

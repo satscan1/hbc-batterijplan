@@ -79,6 +79,7 @@
     "hbc_prijzen": {
       "options": {
         "kaal": "Kale beursprijs",
+        "incl": "Inclusief btw",
         "all-in": "All-in prijs"
       }
     },
@@ -130,6 +131,9 @@
       "batterijplan_meerwaarde_periode": {
         "name": "Meerwaarde periode"
       },
+      "batterijplan_live": {
+        "name": "Live vermogen"
+      },
       "batterijplan_advies_zon_na_goedkoop_laden": {
         "name": "Advies zon na goedkoop laden"
       },
@@ -140,7 +144,7 @@
         "name": "Advies HBC-instellingen"
       },
       "batterijplan_capaciteitsadvies": {
-        "name": "Capaciteitsadvies (experiment)"
+        "name": "Capaciteitsadvies"
       },
       "batterijplan_piek_maand": {
         "name": "Piek deze maand"
@@ -152,9 +156,6 @@
     "switch": {
       "batterijplan_live": {
         "name": "Live (stuurt HBC)"
-      },
-      "batterijplan_experiment_capaciteit": {
-        "name": "Experiment capaciteit"
       },
       "batterijplan_hbc_auto": {
         "name": "HBC-instellingen automatisch"
@@ -178,10 +179,46 @@
         "name": "Regel: verkoopreserve automatisch"
       },
       "batterijplan_dal_weekend": {
-        "name": "Weekend en feestdagen als daluren"
+        "name": "Weekend als daluren"
+      },
+      "batterijplan_dal_feestdagen": {
+        "name": "Feestdagen als daluren"
+      },
+      "batterijplan_batterij_teken_omdraaien": {
+        "name": "Teken van de batterijsensor omdraaien"
       },
       "batterijplan_vlaanderen": {
         "name": "Vlaanderen (capaciteitstarief)"
+      },
+      "batterijplan_volg_ha_kleuren": {
+        "name": "Volg de kleuren van Home Assistant"
+      },
+      "batterijplan_bonus_auto": {
+        "name": "Bonus overdag: zonsopkomst tot zonsondergang (automatisch)"
+      },
+      "batterijplan_teruglever_volgt_beurs": {
+        "name": "Teruglevering volgt de beurs (vast contract)"
+      },
+      "batterijplan_bonus_aan": {
+        "name": "Terugleverbonus in procent: aan"
+      },
+      "batterijplan_bonus_alleen_positief": {
+        "name": "Bonus alleen bij een positieve basis"
+      },
+      "batterijplan_bonus_ook_batterij": {
+        "name": "Bonus ook voor stroom uit de batterij"
+      },
+      "batterijplan_teruglever_bodem_aan": {
+        "name": "Bodem op de terugleverprijs: aan"
+      },
+      "batterijplan_eeg_geen_bij_negatief": {
+        "name": "Geen vergoeding bij een negatieve marktprijs (nieuwe installaties)"
+      },
+      "batterijplan_nettarief_aan": {
+        "name": "Tijdsafhankelijk nettarief: aan"
+      },
+      "batterijplan_alles_tonen": {
+        "name": "Toon elk onderdeel van het contract"
       }
     },
     "number": {
@@ -226,6 +263,69 @@
       },
       "batterijplan_terugleverprijs": {
         "name": "Terugleververgoeding"
+      },
+      "batterijplan_energiebelasting": {
+        "name": "Energiebelasting per kWh excl. BTW (0 = zit al in de prijs)"
+      },
+      "batterijplan_marktprijs_factor": {
+        "name": "Factor op de marktprijs (afname)"
+      },
+      "batterijplan_marktprijs_factor_terug": {
+        "name": "Factor op de marktprijs (teruglevering)"
+      },
+      "batterijplan_teruglever_opslag_pct": {
+        "name": "Teruglevering = marktprijs plus een percentage (%, 0 = geen)"
+      },
+      "batterijplan_bonus_van": {
+        "name": "Overdag vanaf (uur)"
+      },
+      "batterijplan_bonus_tot": {
+        "name": "Overdag tot (uur)"
+      },
+      "batterijplan_teruglever_vast": {
+        "name": "Vast terugleveringstarief, alleen Duitsland (EUR/kWh)"
+      },
+      "batterijplan_teruglever_maandindex": {
+        "name": "Maandindex voor teruglevering (EUR/kWh)"
+      },
+      "batterijplan_toeslag_trap_kwh": {
+        "name": "Toeslag geldt tot zoveel teruglevering per jaar (kWh, 0 = een toeslag)"
+      },
+      "batterijplan_toeslag_boven": {
+        "name": "Toeslag daarboven (EUR/kWh, negatief = kosten)"
+      },
+      "batterijplan_teruglever_factor": {
+        "name": "Teruglevering: factor op de marktprijs (1,00 = de marktprijs)"
+      },
+      "batterijplan_teruglever_opslag_ct": {
+        "name": "Teruglevering: opslag (ct/kWh, negatief = aftrek)"
+      },
+      "batterijplan_bonus_max_kwh": {
+        "name": "Bonus tot zoveel teruglevering per jaar (kWh, 0 = geen plafond)"
+      },
+      "batterijplan_bonus_max_basis": {
+        "name": "Bonus over de basis tot hoogstens (EUR/kWh, 0 = geen maximum)"
+      },
+      "batterijplan_teruglever_bodem": {
+        "name": "Terugleverprijs nooit lager dan (EUR/kWh, 0 = nooit negatief)"
+      },
+      "batterijplan_teruglever_beginstand_kwh": {
+        "name": "Dit jaar al teruggeleverd voordat Batterijplan telde (kWh)"
+      },
+      "batterijplan_nettarief_hoog": {
+        "name": "Nettarief binnen de uren (EUR/kWh excl. btw)"
+      },
+      "batterijplan_nettarief_laag": {
+        "name": "Nettarief buiten de uren (EUR/kWh excl. btw)"
+      },
+      "batterijplan_nettarief_van": {
+        "name": "Nettarief-uren: van (uur)"
+      },
+      "batterijplan_nettarief_tot": {
+        "name": "Nettarief-uren: tot (uur)"
+      },
+      "batterijplan_vaste_kosten_maand": {
+        "name": "Vaste vergoeding per maand (EUR, alleen getoond)"
       }
     },
     "select": {
@@ -237,6 +337,104 @@
       },
       "batterijplan_tarief": {
         "name": "Tarief"
+      },
+      "batterijplan_prijs_land": {
+        "name": "Land (prijzen en daluren)",
+        "state": {
+          "auto": "Automatisch (uit Home Assistant)",
+          "nl": "Nederland",
+          "be": "België",
+          "de": "Duitsland",
+          "at": "Oostenrijk",
+          "fr": "Frankrijk",
+          "es": "Spanje",
+          "fi": "Finland"
+        }
+      },
+      "batterijplan_vast_soort": {
+        "name": "Vast contract: soort",
+        "state": {
+          "vast": "Vast (een prijs voor de looptijd)",
+          "variabel": "Variabel (de leverancier past de prijs aan)"
+        }
+      },
+      "batterijplan_teruglever_basis": {
+        "name": "Teruglevering: waarover je betaald wordt",
+        "state": {
+          "automatisch": "Automatisch (volgt je land)",
+          "markt": "Marktprijs",
+          "markt_opslag": "Marktprijs plus toeslag",
+          "vast": "Vast bedrag",
+          "maandindex": "Maandindex",
+          "afname_zonder_eb": "Afnameprijs zonder energiebelasting"
+        }
+      },
+      "batterijplan_bonus_jaar": {
+        "name": "Het jaar van dat plafond",
+        "state": {
+          "kalender": "Kalenderjaar",
+          "contract": "Contractjaar"
+        }
+      },
+      "batterijplan_daluren_van": {
+        "name": "Daluren vanaf",
+        "state": {
+          "auto": "Standaard van het land",
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
+      },
+      "batterijplan_daluren_tot": {
+        "name": "Daluren tot",
+        "state": {
+          "auto": "Standaard van het land",
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
       }
     },
     "date": {
@@ -262,6 +460,32 @@
       },
       "batterijplan_sensor_zon_morgen": {
         "name": "Sensor zonvoorspelling morgen (optioneel)"
+      },
+      "batterijplan_eigen_prijs_teruglever": {
+        "name": "Eigen sensor terugleverprijs (optioneel; alles inbegrepen)"
+      },
+      "batterijplan_leverancier": {
+        "name": "Energieleverancier"
+      }
+    },
+    "button": {
+      "batterijplan_prijs_land_automatisch": {
+        "name": "Land voor de prijs: weer automatisch"
+      },
+      "batterijplan_btw_automatisch": {
+        "name": "Btw: weer automatisch"
+      },
+      "batterijplan_opslag_automatisch": {
+        "name": "Energiebelasting en inkoopvergoeding: weer automatisch"
+      },
+      "batterijplan_teruglever_toeslag_automatisch": {
+        "name": "Toeslag bij teruglevering: weer automatisch"
+      },
+      "batterijplan_teruglever_bonus_automatisch": {
+        "name": "Bonus op de teruglevering: weer automatisch"
+      },
+      "batterijplan_bonus_aan_automatisch": {
+        "name": "Bonus aan: weer automatisch"
       }
     }
   }

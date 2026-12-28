@@ -79,6 +79,7 @@
     "hbc_prijzen": {
       "options": {
         "kaal": "Reiner Börsenpreis",
+        "incl": "Inklusive MwSt.",
         "all-in": "All-in-Preis"
       }
     },
@@ -130,6 +131,9 @@
       "batterijplan_meerwaarde_periode": {
         "name": "Mehrwert Periode"
       },
+      "batterijplan_live": {
+        "name": "Live-Leistung"
+      },
       "batterijplan_advies_zon_na_goedkoop_laden": {
         "name": "Empfehlung Sonne nach günstigem Laden"
       },
@@ -140,7 +144,7 @@
         "name": "Empfehlung HBC-Einstellungen"
       },
       "batterijplan_capaciteitsadvies": {
-        "name": "Kapazitätsempfehlung (Experiment)"
+        "name": "Kapazitätsempfehlung"
       },
       "batterijplan_piek_maand": {
         "name": "Spitze diesen Monat"
@@ -152,9 +156,6 @@
     "switch": {
       "batterijplan_live": {
         "name": "Live (steuert HBC)"
-      },
-      "batterijplan_experiment_capaciteit": {
-        "name": "Experiment Kapazität"
       },
       "batterijplan_hbc_auto": {
         "name": "HBC-Einstellungen automatisch anpassen"
@@ -178,10 +179,46 @@
         "name": "Regel: Verkaufsreserve automatisch"
       },
       "batterijplan_dal_weekend": {
-        "name": "Wochenende und Feiertage als Nebenzeit"
+        "name": "Wochenende als Nebenzeit"
+      },
+      "batterijplan_dal_feestdagen": {
+        "name": "Feiertage als Nebenzeit"
+      },
+      "batterijplan_batterij_teken_omdraaien": {
+        "name": "Vorzeichen des Batteriesensors umkehren"
       },
       "batterijplan_vlaanderen": {
         "name": "Flandern (Kapazitätstarif)"
+      },
+      "batterijplan_volg_ha_kleuren": {
+        "name": "Den Farben von Home Assistant folgen"
+      },
+      "batterijplan_bonus_auto": {
+        "name": "Tagesbonus: Sonnenaufgang bis Sonnenuntergang (automatisch)"
+      },
+      "batterijplan_teruglever_volgt_beurs": {
+        "name": "Einspeisung folgt der Börse (fester Vertrag)"
+      },
+      "batterijplan_bonus_aan": {
+        "name": "Einspeisebonus in Prozent: an"
+      },
+      "batterijplan_bonus_alleen_positief": {
+        "name": "Bonus nur bei positiver Basis"
+      },
+      "batterijplan_bonus_ook_batterij": {
+        "name": "Bonus auch für Strom aus der Batterie"
+      },
+      "batterijplan_teruglever_bodem_aan": {
+        "name": "Untergrenze für den Einspeisepreis: an"
+      },
+      "batterijplan_eeg_geen_bij_negatief": {
+        "name": "Keine Vergütung bei negativem Marktpreis (neue Anlagen)"
+      },
+      "batterijplan_nettarief_aan": {
+        "name": "Zeitabhängiges Netzentgelt: an"
+      },
+      "batterijplan_alles_tonen": {
+        "name": "Jeden Teil des Vertrags zeigen"
       }
     },
     "number": {
@@ -226,6 +263,69 @@
       },
       "batterijplan_terugleverprijs": {
         "name": "Einspeisevergütung"
+      },
+      "batterijplan_energiebelasting": {
+        "name": "Energiesteuer je kWh ohne MwSt. (0 = schon im Preis)"
+      },
+      "batterijplan_marktprijs_factor": {
+        "name": "Faktor auf den Marktpreis (Bezug)"
+      },
+      "batterijplan_marktprijs_factor_terug": {
+        "name": "Faktor auf den Marktpreis (Einspeisung)"
+      },
+      "batterijplan_teruglever_opslag_pct": {
+        "name": "Einspeisung = Marktpreis plus ein Prozentsatz (%, 0 = keiner)"
+      },
+      "batterijplan_bonus_van": {
+        "name": "Tagsüber ab (Stunde)"
+      },
+      "batterijplan_bonus_tot": {
+        "name": "Tagsüber bis (Stunde)"
+      },
+      "batterijplan_teruglever_vast": {
+        "name": "Fester Einspeisetarif, nur Deutschland (EUR/kWh)"
+      },
+      "batterijplan_teruglever_maandindex": {
+        "name": "Monatsindex für Einspeisung (EUR/kWh)"
+      },
+      "batterijplan_toeslag_trap_kwh": {
+        "name": "Zuschlag gilt bis zu dieser Einspeisung pro Jahr (kWh, 0 = ein Zuschlag)"
+      },
+      "batterijplan_toeslag_boven": {
+        "name": "Zuschlag darüber (EUR/kWh, negativ = Kosten)"
+      },
+      "batterijplan_teruglever_factor": {
+        "name": "Einspeisung: Faktor auf den Marktpreis (1,00 = der Marktpreis)"
+      },
+      "batterijplan_teruglever_opslag_ct": {
+        "name": "Einspeisung: Aufschlag (ct/kWh, negativ = Abzug)"
+      },
+      "batterijplan_bonus_max_kwh": {
+        "name": "Bonus bis zu dieser Einspeisung pro Jahr (kWh, 0 = keine Grenze)"
+      },
+      "batterijplan_bonus_max_basis": {
+        "name": "Bonus auf die Basis bis höchstens (EUR/kWh, 0 = kein Maximum)"
+      },
+      "batterijplan_teruglever_bodem": {
+        "name": "Einspeisepreis nie niedriger als (EUR/kWh, 0 = nie negativ)"
+      },
+      "batterijplan_teruglever_beginstand_kwh": {
+        "name": "Dieses Jahr schon eingespeist, bevor Batterijplan zählte (kWh)"
+      },
+      "batterijplan_nettarief_hoog": {
+        "name": "Netzentgelt innerhalb der Stunden (EUR/kWh ohne MwSt.)"
+      },
+      "batterijplan_nettarief_laag": {
+        "name": "Netzentgelt außerhalb der Stunden (EUR/kWh ohne MwSt.)"
+      },
+      "batterijplan_nettarief_van": {
+        "name": "Netzentgelt-Stunden: von (Uhr)"
+      },
+      "batterijplan_nettarief_tot": {
+        "name": "Netzentgelt-Stunden: bis (Uhr)"
+      },
+      "batterijplan_vaste_kosten_maand": {
+        "name": "Feste Gebühr pro Monat (EUR, nur angezeigt)"
       }
     },
     "select": {
@@ -237,6 +337,104 @@
       },
       "batterijplan_tarief": {
         "name": "Tarif"
+      },
+      "batterijplan_prijs_land": {
+        "name": "Land (Preise und Niedertarifzeiten)",
+        "state": {
+          "auto": "Automatisch (aus Home Assistant)",
+          "nl": "Niederlande",
+          "be": "Belgien",
+          "de": "Deutschland",
+          "at": "Österreich",
+          "fr": "Frankreich",
+          "es": "Spanien",
+          "fi": "Finnland"
+        }
+      },
+      "batterijplan_vast_soort": {
+        "name": "Fester Vertrag: Art",
+        "state": {
+          "vast": "Fest (ein Preis für die Laufzeit)",
+          "variabel": "Variabel (der Lieferant ändert den Preis)"
+        }
+      },
+      "batterijplan_teruglever_basis": {
+        "name": "Einspeisung: worauf du bezahlt wirst",
+        "state": {
+          "automatisch": "Automatisch (folgt deinem Land)",
+          "markt": "Marktpreis",
+          "markt_opslag": "Marktpreis plus Zuschlag",
+          "vast": "Fester Betrag",
+          "maandindex": "Monatsindex",
+          "afname_zonder_eb": "Bezugspreis ohne Energiesteuer"
+        }
+      },
+      "batterijplan_bonus_jaar": {
+        "name": "Das Jahr dieser Grenze",
+        "state": {
+          "kalender": "Kalenderjahr",
+          "contract": "Vertragsjahr"
+        }
+      },
+      "batterijplan_daluren_van": {
+        "name": "Niedertarif ab",
+        "state": {
+          "auto": "Standard des Landes",
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
+      },
+      "batterijplan_daluren_tot": {
+        "name": "Niedertarif bis",
+        "state": {
+          "auto": "Standard des Landes",
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
       }
     },
     "date": {
@@ -262,6 +460,32 @@
       },
       "batterijplan_sensor_zon_morgen": {
         "name": "Sensor Solarprognose morgen (optional)"
+      },
+      "batterijplan_eigen_prijs_teruglever": {
+        "name": "Eigener Sensor Einspeisepreis (optional; alles inklusive)"
+      },
+      "batterijplan_leverancier": {
+        "name": "Energielieferant"
+      }
+    },
+    "button": {
+      "batterijplan_prijs_land_automatisch": {
+        "name": "Land für den Preis: wieder automatisch"
+      },
+      "batterijplan_btw_automatisch": {
+        "name": "MwSt.: wieder automatisch"
+      },
+      "batterijplan_opslag_automatisch": {
+        "name": "Energiesteuer und Beschaffungsvergütung: wieder automatisch"
+      },
+      "batterijplan_teruglever_toeslag_automatisch": {
+        "name": "Zuschlag bei Einspeisung: wieder automatisch"
+      },
+      "batterijplan_teruglever_bonus_automatisch": {
+        "name": "Bonus auf die Einspeisung: wieder automatisch"
+      },
+      "batterijplan_bonus_aan_automatisch": {
+        "name": "Bonus an: wieder automatisch"
       }
     }
   }

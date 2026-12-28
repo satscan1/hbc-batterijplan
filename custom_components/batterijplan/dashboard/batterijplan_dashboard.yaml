@@ -14,388 +14,516 @@ views:
     - type: custom:batterijplan-knoppen
       live: switch.batterijplan_live
       knoppen:
+      - naam: Meters
+        breed: 1000
+        kaarten:
+        - type: custom:batterijplan-live
       - naam: Earnings
+        breed: 1000
         kaarten:
         - type: custom:batterijplan-opbrengst
           title: What does it earn
           icon: batterijplan:euro
           perioden: true
-      - naam: Today
-        breed: 820
-        kaarten:
-        - type: custom:batterijplan-dag-card
-        - type: custom:batterijplan-spaarlijn-card
-        - type: custom:batterijplan-dagen-card
       - naam: Report
+        breed: 1000
         kaarten:
         - type: custom:batterijplan-rapport
           title: Report
           icon: batterijplan:info
-        breed: 820
       - naam: Advice HBC
         melding: advies
+        breed: 1000
         kaarten:
         - type: custom:batterijplan-advies
           title: Advice for HBC
           icon: batterijplan:schuifregelaars
       - naam: Settings
         melding: instellingen
+        breed: 1000
         kaarten:
-        - type: custom:batterijplan-velden
-          title: Settings
-          icon: batterijplan:schuifregelaars
-          info: |-
-            Here you set up Batterijplan for your batteries and your energy contract.
+        - type: custom:batterijplan-indeling
+          tegels:
+          - id: bat
+            naam: Batteries and HBC
+            sub: Capacity, safety margin, HBC settings
+          - id: con
+            naam: Contract and prices
+            sub: Supplier, rates, feed-in
+            meer: Is something not right?
+          - id: met
+            naam: Meter and solar
+            sub: Grid meter, solar panels, battery power, solar forecast
+          - id: reg
+            naam: Control and rules
+            sub: Charging from the grid, discharging, holding, feeding in
+          - id: aan
+            naam: Grid connection (Flanders)
+            sub: Capacity tariff and own limit
+          laagnaam:
+            zicht: Visible right away
+            meer: More
+          controle:
+            naam: Check my installation
+          rijen:
+          - entity: number.batterijplan_capaciteit
+            tegel: bat
+            id: b_sturen
+            name: Usable battery capacity
+            info: |-
+              What your batteries can really deliver together, above the lower limit set in HBC.
 
-            **Basic** you fill in once. **Expert** usually does not need changing.
+              Example: 2 batteries of 5 kWh with a 10 % lower limit is about 9.0 kWh.
 
-            If something essential is missing, the Settings button gets an orange dot.
+              As long as this is not filled in, the plan does nothing.
+          - entity: switch.batterijplan_hbc_auto
+            tegel: bat
+            name: Auto-adjust HBC settings
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            info: |-
+              **Off (default):** Batterijplan changes nothing in HBC. Under HBC advice you only see the advice.
 
-            All values are stored by the integration and survive restarts and updates.
-          tabs:
-          - naam: Basic
-            sub: Set once and forget
-            rows:
-            - entity: number.batterijplan_capaciteit
-              name: Usable battery capacity
-              info: |-
-                What your batteries can really deliver together, above the lower limit set in HBC.
+              **On:** Batterijplan sets *cheapest hrs*, *expensive hrs* and *Solar reserved for house* in HBC to the advice itself, only when the difference is at least 1 hour or 1 kWh. Your own values are remembered first and come back exactly when you switch this off again. Every change is in the logbook.
 
-                Example: 2 batteries of 5 kWh with a 10 % lower limit is about 9.0 kWh.
+              The first advice comes after 7 full days of measuring.
+          - entity: number.batterijplan_marge
+            tegel: bat
+            laag: meer
+            name: Safety margin
+            info: |-
+              Charge the plan never counts on, so it does not plan too tightly.
 
-                As long as this is not filled in, the plan does nothing.
-            - entity: select.batterijplan_hbc_prijzen
-              name: Prices from HBC
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              labels:
-                kaal: raw (kaal)
-              info: |-
-                If the prices in HBC are the bare market price (without tax and mark-up), choose **kaal**.
+              Start with a small margin, for example 0.3 kWh. If the battery often runs empty too early, raise the margin.
+          - entity: switch.batterijplan_volg_ha_kleuren
+            tegel: bat
+            laag: meer
+            name: Follow the colours of Home Assistant
+            info: With a dark theme, Batterijplan is dark blue. Switch this on if you prefer the colours of your own theme. With a light theme it makes no difference.
+            zoek: dark blue theme color background
+          - entity: select.batterijplan_contract_soort
+            tegel: con
+            id: c_bron
+            name: Kind of contract
+            labels:
+              vast: Fixed
+              dynamisch: Dynamic
+            info: |-
+              **Fixed:** HBC goes to Self-consumption, Batterijplan makes no plan on price. You enter your prices.
 
-                If HBC gives all-in prices (with energy tax, mark-up and VAT), choose **all-in**. Batterijplan then adds nothing itself, and Energy tax + purchase is not needed.
-            - entity: date.batterijplan_contract_start
-              name: Contract start date
-              info: |-
-                The day your contract year starts. The year does not matter.
+              **Dynamic:** as before: HBC on Dynamic and Batterijplan makes the plan.
 
-                The earnings "this contract year" count from this date and start again every contract year.
-          - naam: Contract
-            sub: First fixed or dynamic, with fixed the rate
-            rows:
-            - entity: select.batterijplan_contract_soort
-              name: Kind of contract
-              labels:
-                vast: Fixed
-                dynamisch: Dynamic
-              info: |-
-                **Fixed:** HBC goes to Self-consumption, Batterijplan makes no plan on price. You enter your prices.
+              Batterijplan only changes HBC while Live is on and gives your own setting back when Live goes off.
+          - entity: date.batterijplan_contract_start
+            tegel: con
+            kind: datum
+            name: Contract start date
+            info: |-
+              The day your contract year starts. The year does not matter.
 
-                **Dynamic:** as before: HBC on Dynamic and Batterijplan makes the plan.
-
-                Batterijplan only changes HBC while Live is on and gives your own setting back when Live goes off.
-            - entity: select.batterijplan_tarief
-              name: Rate
-              name_land:
-                nl: Rate
-                be: Rate
-                de: Rate
-              labels:
+              The earnings "this contract year" count from this date and start again every contract year.
+          - entity: select.batterijplan_tarief
+            tegel: con
+            name: Rate
+            name_land:
+              nl: Rate
+              be: Rate
+              de: Rate
+            labels:
+              enkel: Single rate
+              dubbel: Dual rate
+            labels_land:
+              nl:
                 enkel: Single rate
                 dubbel: Dual rate
-              labels_land:
-                nl:
-                  enkel: Single rate
-                  dubbel: Dual rate
-                be:
-                  enkel: Single rate
-                  dubbel: Dual rate
-                de:
-                  enkel: Single rate
-                  dubbel: Dual rate
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - vast
-              reden: Only with a fixed contract
-              info: |-
-                **Single rate:** one price all day.
+              be:
+                enkel: Single rate
+                dubbel: Dual rate
+              de:
+                enkel: Single rate
+                dubbel: Dual rate
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - vast
+            reden: Only with a fixed contract
+            info: |-
+              **Single rate:** one price all day.
 
-                **Dual rate:** a normal rate and an off-peak rate. In the off-peak hours Batterijplan puts HBC on Charge for a while to top up, but only when the difference between the normal rate and the off-peak rate is at least HBC's threshold (the same threshold as for Dynamic, Threshold delta); otherwise HBC stays on Self-consumption. With Flanders on, charging in the off-peak hours is always allowed, below the target limit. In the Netherlands the night, the weekend and public holidays count as off-peak.
-            - entity: number.batterijplan_prijs_vast
-              name: Price per kWh
-              name_land:
-                nl: Price per kWh
-                be: Price per kWh
-                de: Price per kWh
-              kind: stepper
-              step: 0.001
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - vast
-                - entity: select.batterijplan_tarief
-                  state:
-                  - enkel
-              reden: Only with Fixed and a single rate
-              info: "What you pay per kWh, including taxes and VAT. Suppliers quote five decimals: tap the number to type it exactly."
-            - entity: number.batterijplan_prijs_dag
-              name: Normal rate per kWh
-              name_land:
-                nl: Normal rate per kWh
-                be: Day price per kWh
-                de: HT price per kWh
-              kind: stepper
-              step: 0.001
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - vast
-                - entity: select.batterijplan_tarief
-                  state:
-                  - dubbel
-              reden: Only with Fixed and a dual rate
-              info: Your normal rate (day price, HT) per kWh, including taxes and VAT.
-            - entity: number.batterijplan_prijs_nacht
-              name: Off-peak rate per kWh
-              name_land:
-                nl: Off-peak rate per kWh
-                be: Night price per kWh
-                de: NT price per kWh
-              kind: stepper
-              step: 0.001
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - vast
-                - entity: select.batterijplan_tarief
-                  state:
-                  - dubbel
-              reden: Only with Fixed and a dual rate
-              info: Your off-peak rate (night price, NT) per kWh, including taxes and VAT. Together with the normal rate it values what the battery earns in What does it earn.
-            - entity: switch.batterijplan_dal_weekend
-              name: Weekend and public holidays off-peak
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - vast
-                - entity: select.batterijplan_tarief
-                  state:
-                  - dubbel
-              reden: Only with Fixed and a dual rate
-              info: "On: Saturday, Sunday and public holidays (NL: 1 Jan, Easter Monday, King's Day, Ascension Day, Whit Monday, 25 and 26 Dec) count as off-peak all day. Default on in the Netherlands, off in Belgium."
-            - entity: number.batterijplan_nacht_van
-              name: Night starts (hour)
-              kind: stepper
-              step: 1
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - vast
-                - entity: select.batterijplan_tarief
-                  state:
-                  - dubbel
-              reden: Only with Fixed and a dual rate
-              info: "From this hour it is off-peak. Default: Netherlands 23, Belgium 22. Enexis (part of Noord-Brabant and Limburg) starts at 21."
-            - entity: number.batterijplan_nacht_tot
-              name: Night ends (hour)
-              kind: stepper
-              step: 1
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - vast
-                - entity: select.batterijplan_tarief
-                  state:
-                  - dubbel
-              reden: Only with Fixed and a dual rate
-              info: Until this hour it is off-peak; then HBC goes back to Self-consumption. Default 7. In Belgium HBC only tops up when the expected house use leaves room under the target limit, and the import limit keeps the charging below it.
-            - entity: number.batterijplan_terugleverprijs
-              name: Feed-in price per kWh
-              kind: stepper
-              step: 0.001
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - vast
-              reden: Only with a fixed contract
-              info: "What you get per kWh for electricity fed back. HBC has no setting for this, so you enter it here. It counts in What does it earn: solar energy the battery stores would otherwise have earned this price."
-          - naam: Rules
-            sub: What Batterijplan may steer
-            rows:
-            - entity: switch.batterijplan_regel_laden
-              name: Extra charging from the grid
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              info: |-
-                **On:** Batterijplan charges extra from the grid when a shortage is coming for expensive quarters, and in a cheap quarter it does not charge from the grid when that is not needed.
+              **Dual rate:** a normal rate and an off-peak rate. In the off-peak hours Batterijplan puts HBC on Charge for a while to top up, but only when the difference between the normal rate and the off-peak rate is at least HBC's threshold (the same threshold as for Dynamic, Threshold delta); otherwise HBC stays on Self-consumption. With Flanders on, charging in the off-peak hours is always allowed, below the target limit. In the Netherlands the night, the weekend and public holidays count as off-peak.
+          - entity: number.batterijplan_prijs_vast
+            tegel: con
+            name: Price per kWh
+            name_land:
+              nl: Price per kWh
+              be: Price per kWh
+              de: Price per kWh
+            kind: stepper
+            step: 0.001
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - vast
+              - entity: select.batterijplan_tarief
+                state:
+                - enkel
+            reden: Only with Fixed and a single rate
+            info: "What you pay per kWh, including taxes and VAT. Suppliers quote five decimals: tap the number to type it exactly."
+          - entity: number.batterijplan_prijs_dag
+            tegel: con
+            name: Normal rate per kWh
+            name_land:
+              nl: Normal rate per kWh
+              be: Day price per kWh
+              de: HT price per kWh
+            kind: stepper
+            step: 0.001
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - vast
+              - entity: select.batterijplan_tarief
+                state:
+                - dubbel
+            reden: Only with Fixed and a dual rate
+            info: Your normal rate (day price, HT) per kWh, including taxes and VAT.
+          - entity: number.batterijplan_prijs_nacht
+            tegel: con
+            name: Off-peak rate per kWh
+            name_land:
+              nl: Off-peak rate per kWh
+              be: Night price per kWh
+              de: NT price per kWh
+            kind: stepper
+            step: 0.001
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - vast
+              - entity: select.batterijplan_tarief
+                state:
+                - dubbel
+            reden: Only with Fixed and a dual rate
+            info: Your off-peak rate (night price, NT) per kWh, including taxes and VAT. Together with the normal rate it values what the battery earns in What does it earn.
+          - entity: switch.batterijplan_dal_weekend
+            tegel: con
+            name: Weekend off-peak
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - vast
+              - entity: select.batterijplan_tarief
+                state:
+                - dubbel
+            reden: Only with Fixed and a dual rate
+            info: "On: Saturday and Sunday count as off-peak all day. On by default in the Netherlands and Belgium."
+          - entity: switch.batterijplan_dal_feestdagen
+            tegel: con
+            name: Public holidays off-peak
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - vast
+              - entity: select.batterijplan_tarief
+                state:
+                - dubbel
+            reden: Only with Fixed and a dual rate
+            info: "On: public holidays count as off-peak all day. Netherlands: 1 January, Easter Monday, King's Day, Ascension Day, Whit Monday, 25 and 26 December. Belgium: 1 January, Easter Monday, 1 May, Ascension Day, Whit Monday, 21 July, 15 August, 1 and 11 November, 25 December. On by default in the Netherlands, off in Belgium."
+          - entity: number.batterijplan_nacht_van
+            tegel: con
+            name: Night starts (hour)
+            kind: stepper
+            step: 1
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - vast
+              - entity: select.batterijplan_tarief
+                state:
+                - dubbel
+            reden: Only with Fixed and a dual rate
+            info: "From this hour it is off-peak. Default: Netherlands 23, Belgium 22. Enexis (part of Noord-Brabant and Limburg) starts at 21."
+          - entity: number.batterijplan_nacht_tot
+            tegel: con
+            name: Night ends (hour)
+            kind: stepper
+            step: 1
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - vast
+              - entity: select.batterijplan_tarief
+                state:
+                - dubbel
+            reden: Only with Fixed and a dual rate
+            info: Until this hour it is off-peak; then HBC goes back to Self-consumption. Default 7. In Belgium HBC only tops up when the expected house use leaves room under the target limit, and the import limit keeps the charging below it.
+          - entity: number.batterijplan_terugleverprijs
+            tegel: con
+            name: Feed-in price per kWh
+            kind: stepper
+            step: 0.001
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - vast
+            reden: Only with a fixed contract
+            info: "What you get per kWh for electricity fed back. HBC has no setting for this, so you enter it here. It counts in What does it earn: solar energy the battery stores would otherwise have earned this price."
+          - entity: select.batterijplan_hbc_prijzen
+            tegel: con
+            name: Prices from HBC
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            labels:
+              kaal: raw (kaal)
+            info: |-
+              If the prices in HBC are the bare market price (without tax and mark-up), choose **kaal**.
 
-                **Off:** like HBC: only charge in the cheap hours of HBC, and then always.
-            - entity: switch.batterijplan_regel_ontladen
-              name: Discharging outside HBC hours
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              info: |-
-                **On:** also discharge in quarters that are at least the HBC threshold more expensive, even if HBC does not call them expensive.
+              If HBC gives all-in prices (with energy tax, mark-up and VAT), choose **all-in**. Batterijplan then adds nothing itself, and Energy tax + purchase is not needed.
+          - entity: number.batterijplan_opslag
+            tegel: con
+            laag: meer
+            name: Energy tax + purchase (excl. VAT)
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            kind: stepper
+            step: 0.001
+            info: |-
+              What you pay per kWh on top of the bare market price, excluding VAT: the energy tax plus the purchase fee of your supplier (see your contract).
 
-                **Off:** like HBC: only discharge in the expensive hours of HBC.
-            - entity: switch.batterijplan_regel_vasthouden
-              name: Holding for later
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              info: |-
-                **On:** keep charge for a quarter that is at least the HBC threshold more expensive.
+              Tap the number to type it exactly. With Prices from HBC = all-in this is not needed.
+          - entity: number.batterijplan_btw
+            tegel: con
+            laag: meer
+            name: VAT
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            info: |-
+              The VAT percentage Batterijplan adds to the purchase price.
 
-                **Off:** like HBC: discharge straight away in an expensive quarter.
-            - entity: switch.batterijplan_regel_terugleveren
-              name: Feeding in
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              info: |-
-                **On:** feed in what is certainly left over, only when the feed-in payment is at least the HBC threshold higher than the cheapest purchase later on.
+              In the Netherlands that is 21 %. If Prices from HBC is set to all-in, this is not needed.
+          - entity: number.batterijplan_teruglever_toeslag
+            tegel: con
+            laag: meer
+            name: Feed-in supplement (excl. VAT)
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            kind: stepper
+            step: 0.001
+            info: |-
+              What you receive per kWh on top of the market price for electricity fed back, excluding VAT. A negative number means you receive less.
 
-                **Off:** never feed in.
-            - entity: switch.batterijplan_regel_elk_kwartier
-              name: Charge in any cheap quarter
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              info: |-
-                **On:** Batterijplan recognises cheap quarters itself (the same rule as HBC, without the maximum number of cheap hours) and may charge from the grid in them. When such a charge block falls outside HBC's cheap hours, Batterijplan sets HBC's strategy to Charge for that block and back to Dynamic afterwards. Only from Dynamic, never from a strategy you chose yourself.
+              Example: 0.02 means market + € 0.02 per kWh. You can find this in the terms of your contract.
+          - entity: number.batterijplan_teruglever_bonus
+            tegel: con
+            laag: meer
+            name: Daytime feed-in bonus
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            info: |-
+              Extra percentage you receive during the day (with sun, or between 08:00 and 17:00) on top of the feed-in payment, when that is positive.
 
-                **Off:** only charge in HBC's cheap hours (default).
-            - entity: switch.batterijplan_regel_verkoopreserve
-              name: Sell reserve automatic
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              info: |-
-                **On:** with Live on, Batterijplan fills HBC's *Keep energy in reserve* (Sell strategy) every quarter with what your house still needs until the next cheap quarter, plus the plan's reserve. So HBC sells no more in a Sell quarter than the plan means. Only works when HBC's *Sell until* is set to *energy reserve*. Batterijplan only writes on a difference of at least 0.5 kWh and at most once per quarter. When you turn Live or this rule off, HBC gets your own value back.
+              Example: 10 % means the payment is 10 % higher in the daytime. If your contract has no bonus, set this to 0.
+          - entity: text.batterijplan_sensor_net
+            tegel: met
+            id: m_net
+            name: Grid power (W)
+            info: Import from the grid is +, feed-in is -.
+            pick: true
+            suggest:
+            - p1
+            - grid
+            - net
+            - meter
+            - dsmr
+            - consumption
+            - afname
+            pick_hint: Import is +, feed-in is -. Choose the sensor that reports the grid power of your whole house now.
+          - entity: text.batterijplan_sensor_zon
+            tegel: met
+            id: m_zon
+            name: Solar power now (W)
+            info: |-
+              What all your solar panels produce together now.
 
-                **Off:** HBC keeps your own value (default).
-          - naam: Expert
-            sub: Only change if you know why
-            rows:
-            - entity: number.batterijplan_marge
-              name: Safety margin
-              info: |-
-                Charge the plan never counts on, so it does not plan too tightly.
+              Several inverters? Make a helper Combine the state of several sensors, with type Sum.
+            pick: true
+            suggest:
+            - pv
+            - solar
+            - zon
+            - inverter
+            - omvormer
+            - opbrengst
+            - production
+            pick_hint: Choose the sensor that reports what all your solar panels produce together now.
+          - entity: text.batterijplan_sensor_batterij
+            tegel: met
+            name: Battery power (W)
+            info: |-
+              Total of all your batteries, discharging is +.
 
-                Start with a small margin, for example 0.3 kWh. If the battery often runs empty too early, raise the margin.
-            - entity: number.batterijplan_opslag
-              name: Energy tax + purchase (excl. VAT)
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              kind: stepper
-              step: 0.001
-              info: |-
-                What you pay per kWh on top of the bare market price, excluding VAT: the energy tax plus the purchase fee of your supplier (see your contract).
+              With HBC usually sensor.house_total_battery_power.
+            pick: true
+            suggest:
+            - house_total_battery
+            - battery
+            - batterij
+            - accu
+            pick_hint: 'Choose the total of all your batteries (discharging is +). With HBC usually: house total battery power.'
+          - entity: switch.batterijplan_batterij_teken_omdraaien
+            tegel: met
+            name: Reverse the battery sensor sign
+            info: "On: Batterijplan reverses the sign of your battery sensor. Use this if your sensor reports charging as +. House use already learned corrects itself in about a week."
+          - entity: text.batterijplan_sensor_ev
+            tegel: met
+            name: Charger (W, optional)
+            info: Charging power of your car charger. It is subtracted from the house use. May stay empty.
+            pick: true
+            suggest:
+            - wallbox
+            - charger
+            - laad
+            - ev
+            - charge
+            pick_hint: Choose the charging power of your car charger.
+          - entity: text.batterijplan_sensor_zon_vandaag
+            tegel: met
+            id: m_voorspel
+            name: Solar forecast today (optional)
+            info: Sensor with the Solcast forecast for today (kWh). May stay empty. Batterijplan finds Solcast itself (by platform, then by known names).
+            pick: true
+            suggest:
+            - forecast
+            - solcast
+            pick_hint: Pick the sensor with the solar forecast for today.
+          - entity: text.batterijplan_sensor_zon_morgen
+            tegel: met
+            name: Solar forecast tomorrow (optional)
+            info: Sensor with the Solcast forecast for tomorrow (kWh). May stay empty. Batterijplan finds Solcast itself (by platform, then by known names).
+            pick: true
+            suggest:
+            - forecast
+            - solcast
+            pick_hint: Pick the sensor with the solar forecast for tomorrow.
+          - entity: switch.batterijplan_regel_laden
+            tegel: reg
+            name: Extra charging from the grid
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            info: |-
+              **On:** Batterijplan charges extra from the grid when a shortage is coming for expensive quarters, and in a cheap quarter it does not charge from the grid when that is not needed.
 
-                Tap the number to type it exactly. With Prices from HBC = all-in this is not needed.
-            - entity: number.batterijplan_btw
-              name: VAT
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              info: |-
-                The VAT percentage Batterijplan adds to the purchase price.
+              **Off:** like HBC: only charge in the cheap hours of HBC, and then always.
+          - entity: switch.batterijplan_regel_ontladen
+            tegel: reg
+            name: Discharging outside HBC hours
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            info: |-
+              **On:** also discharge in quarters that are at least the HBC threshold more expensive, even if HBC does not call them expensive.
 
-                In the Netherlands that is 21 %. If Prices from HBC is set to all-in, this is not needed.
-            - entity: number.batterijplan_teruglever_toeslag
-              name: Feed-in supplement (excl. VAT)
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              kind: stepper
-              step: 0.001
-              info: |-
-                What you receive per kWh on top of the market price for electricity fed back, excluding VAT. A negative number means you receive less.
+              **Off:** like HBC: only discharge in the expensive hours of HBC.
+          - entity: switch.batterijplan_regel_vasthouden
+            tegel: reg
+            name: Holding for later
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            info: |-
+              **On:** keep charge for a quarter that is at least the HBC threshold more expensive.
 
-                Example: 0.02 means market + € 0.02 per kWh. You can find this in the terms of your contract.
-            - entity: number.batterijplan_teruglever_bonus
-              name: Daytime feed-in bonus
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              info: |-
-                Extra percentage you receive during the day (with sun, or between 08:00 and 17:00) on top of the feed-in payment, when that is positive.
+              **Off:** like HBC: discharge straight away in an expensive quarter.
+          - entity: switch.batterijplan_regel_terugleveren
+            tegel: reg
+            name: Feeding in
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            info: |-
+              **On:** feed in what is certainly left over, only when the feed-in payment is at least the HBC threshold higher than the cheapest purchase later on.
 
-                Example: 10 % means the payment is 10 % higher in the daytime. If your contract has no bonus, set this to 0.
-            - entity: switch.batterijplan_hbc_auto
-              name: Auto-adjust HBC settings
-              beschikbaar:
-              - - entity: select.batterijplan_contract_soort
-                  state:
-                  - dynamisch
-              reden: Only with a dynamic contract
-              info: |-
-                **Off (default):** Batterijplan changes nothing in HBC. Under HBC advice you only see the advice.
+              **Off:** never feed in.
+          - entity: switch.batterijplan_regel_elk_kwartier
+            tegel: reg
+            name: Charge in any cheap quarter
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            info: |-
+              **On:** Batterijplan recognises cheap quarters itself (the same rule as HBC, without the maximum number of cheap hours) and may charge from the grid in them. When such a charge block falls outside HBC's cheap hours, Batterijplan sets HBC's strategy to Charge for that block and back to Dynamic afterwards. Only from Dynamic, never from a strategy you chose yourself.
 
-                **On:** Batterijplan sets *cheapest hrs*, *expensive hrs* and *Solar reserved for house* in HBC to the advice itself, only when the difference is at least 1 hour or 1 kWh. Your own values are remembered first and come back exactly when you switch this off again. Every change is in the logbook.
+              **Off:** only charge in HBC's cheap hours (default).
+          - entity: switch.batterijplan_regel_verkoopreserve
+            tegel: reg
+            name: Sell reserve automatic
+            beschikbaar:
+            - - entity: select.batterijplan_contract_soort
+                state:
+                - dynamisch
+            reden: Only with a dynamic contract
+            info: |-
+              **On:** with Live on, Batterijplan fills HBC's *Keep energy in reserve* (Sell strategy) every quarter with what your house still needs until the next cheap quarter, plus the plan's reserve. So HBC sells no more in a Sell quarter than the plan means. Only works when HBC's *Sell until* is set to *energy reserve*. Batterijplan only writes on a difference of at least 0.5 kWh and at most once per quarter. When you turn Live or this rule off, HBC gets your own value back.
 
-                The first advice comes after 7 full days of measuring.
-            - entity: switch.batterijplan_experiment_capaciteit
-              name: Capacity experiment
-              info: |-
-                **On:** every night the previous day is measured: what the expensive quarters needed and what another capacity would have earned. The Capacity button then sits on the right of the row.
-
-                **Off:** no new days are measured and the button disappears. Everything already measured is kept (up to 5 years) and comes back as soon as you switch it on again.
-          - naam: Flanders
-            sub: Capacity tariff (Flanders), everything in kW
-            rows:
-            - entity: switch.batterijplan_vlaanderen
-              name: Flanders (capacity tariff)
-              info: "**Off (default).** On: Batterijplan calculates every quarter for the Flemish capacity tariff, keeps the monthly peak, sets the HBC import limit (only while Live is on) and shows all powers in kW. This switch is independent of the Home Assistant country."
-            - entity: number.batterijplan_capaciteitstarief
-              name: Capacity tariff (EUR/kW/year)
-              kind: stepper
-              step: 1
-              beschikbaar:
-              - - entity: switch.batterijplan_vlaanderen
-                  state:
-                  - "on"
-              reden: Only with Flanders on
-              info: What your grid operator charges per kW of your average monthly peak per year. Default 55.
-            - entity: number.batterijplan_eigen_grens
-              name: Own limit (kW, 0 = none)
-              kind: stepper
-              step: 0.1
-              beschikbaar:
-              - - entity: switch.batterijplan_vlaanderen
-                  state:
-                  - "on"
-              reden: Only with Flanders on
-              info: "Optional: your own upper limit for grid import in kW. The target limit is never lower than this value, than 2.5 kW or than your monthly peak so far."
+              **Off:** HBC keeps your own value (default).
+          - entity: switch.batterijplan_vlaanderen
+            tegel: aan
+            name: Flanders (capacity tariff)
+            info: "**Off (default).** On: Batterijplan calculates every quarter for the Flemish capacity tariff, keeps the monthly peak, sets the HBC import limit (only while Live is on) and shows all powers in kW. This switch is independent of the Home Assistant country."
+          - entity: number.batterijplan_capaciteitstarief
+            tegel: aan
+            name: Capacity tariff (EUR/kW/year)
+            kind: stepper
+            step: 1
+            beschikbaar:
+            - - entity: switch.batterijplan_vlaanderen
+                state:
+                - "on"
+            reden: Only with Flanders on
+            info: What your grid operator charges per kW of your average monthly peak per year. Default 55.
+          - entity: number.batterijplan_eigen_grens
+            tegel: aan
+            name: Own limit (kW, 0 = none)
+            kind: stepper
+            step: 0.1
+            beschikbaar:
+            - - entity: switch.batterijplan_vlaanderen
+                state:
+                - "on"
+            reden: Only with Flanders on
+            info: "Optional: your own upper limit for grid import in kW. The target limit is never lower than this value, than 2.5 kW or than your monthly peak so far."
       - naam: Sensors
         melding: sensoren
+        breed: 1000
         kaarten:
         - type: custom:batterijplan-velden
           title: Sensors
@@ -451,6 +579,9 @@ views:
             - batterij
             - accu
             pick_hint: 'Choose the total of all your batteries (discharging is +). With HBC usually: house total battery power.'
+          - entity: switch.batterijplan_batterij_teken_omdraaien
+            name: Reverse the battery sensor sign
+            info: "On: Batterijplan reverses the sign of your battery sensor. Use this if your sensor reports charging as +. House use already learned corrects itself in about a week."
           - entity: text.batterijplan_sensor_ev
             name: Charger (W, optional)
             info: Charging power of your car charger. It is subtracted from the house use. May stay empty.
@@ -485,16 +616,17 @@ views:
             info: Grid power + solar power + battery power - charger. Should roughly match what your house really uses, and is never negative.
       - naam: Peak
         toon: switch.batterijplan_vlaanderen
-        breed: 820
+        breed: 1000
         kaarten:
         - type: custom:batterijplan-kwartier
         - type: custom:batterijplan-piek
       - naam: Capacity
-        experiment: true
-        toon: switch.batterijplan_experiment_capaciteit
-        breed: 820
+        breed: 1000
         kaarten:
         - type: custom:batterijplan-capaciteit
+      - naam: Discord
+        url: https://discord.gg/eASY4eu7rF
+        rand: true
   - type: grid
     cards:
     - type: custom:batterijplan-status

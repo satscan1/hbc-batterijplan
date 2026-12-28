@@ -1,10 +1,10 @@
-# 06 · Kapazitätsempfehlung (Experiment)
+# 06 · Kapazitätsempfehlung
 
 *English: [06-capacity.md](06-capacity.md) · Nederlands: [06-capacity.nl.md](06-capacity.nl.md)*
 
 <p align="center"><img src="images/capacity.de.png" width="80%" alt="Kapazität"></p>
 
-Das Bild ist mit Demodaten erstellt: eine Batterie mit 5 kWh in 2024, 10 kWh ab 2025.
+Das Bild ist mit erfundenen Daten erstellt: eine Batterie mit 9,5 kWh, sechs Wochen gemessen.
 
 ## Welche Frage die Empfehlung beantwortet
 
@@ -34,29 +34,35 @@ Jede Nacht, wenn ein Kalendertag vollständig ist (00:00 bis 24:00), schreibt Ba
 
 ## Im Diagramm
 
-- **Gelb (Vordergrund):** was deine Batterie liefern konnte.
-- **Lila (Hintergrund):** was pro Tag benötigt wurde.
-- **Grüne gestrichelte Linie:** der benötigte Durchschnitt, als gleitender Durchschnitt. Sie beginnt mit den ersten Tagen und wächst bis 28 Tage mit.
+Oben wählst du **Tage**, **Wochen**, **Monate**, **Quartale** oder **Jahr**. Unter dem Diagramm stehen die Zahlen des neuesten Zeitraums.
+
+- **Orange Linie:** verfügbar, was deine Batterie liefern konnte.
+- **Lila:** benötigt, was die teuren Viertelstunden verlangten.
+- **Grüne gestrichelte Linie:** ideal benötigt. Bei *Tage* ist das ein gleitender Durchschnitt: Er beginnt mit den ersten Tagen und wächst bis 28 Tage mit.
+
+Steigt das Lila über die orange Linie, wurde mehr benötigt, als deine Batterie geben konnte.
 
 ## Wie gut passt deine Batterie?
 
-Unter dem Diagramm steht pro Zeitraum eine Zeile: Jahre (bis 5), Quartale und die Monate des laufenden Jahres, das neueste oben. Der Trend steht vorne.
+Unter dem Diagramm stehen die **Summen** der gezeigten Zeiträume:
 
-| Spalte | Bedeutung |
+| Feld | Bedeutung |
 |---|---|
-| Deine Batterie | Die nutzbare Kapazität in diesem Zeitraum. Hast du sie geändert, siehst du beides, zum Beispiel 5 → 10 kWh. |
-| Gebracht | Was der Plan mit deiner Batterie zusätzlich zu HBC allein gebracht hat. |
-| Möglich | Was er mit der optimalen Kapazität dieses Zeitraums gebracht hätte. |
-| Genutzt | Gebracht als Anteil von möglich. |
-| Verpasst | Möglich minus gebracht. *Passt*, wenn nichts verpasst wurde. |
-| Optimum | Die optimale Kapazität dieses Zeitraums. |
+| Benötigt pro Tag, Durchschnitt | Was die teuren Viertelstunden pro Tag brauchten. |
+| Jetzt verfügbar | Deine nutzbare Kapazität. Darunter steht *Ideal benötigt*, auf ganze kWh aufgerundet. |
+| Gebracht | Was Batterijplan mit deiner Batterie gespart hat. Darunter steht *Möglich*: mit der optimalen Kapazität dieses Zeitraums. |
+| Genutzt | Gebracht geteilt durch möglich. |
 
-- Es werden nur echte Tagesbeträge addiert. Nichts wird auf einen ganzen Monat oder ein ganzes Jahr hochgerechnet. Bei einem laufenden Zeitraum steht, wie viele Tage er enthält, zum Beispiel 317/365 T.
-- Das Optimum wird pro Zeitraum bestimmt. Ein Winter- und ein Sommerquartal können also ein anderes Optimum haben, und ein ganzes Jahr kann *passen*, während ein Winterquartal trotzdem etwas verpasst hat.
-- Der Trend (▲, ▼ oder =) vergleicht den genutzten Anteil mit dem Zeitraum davor.
-- Eine graue Zeile hat weniger als die Hälfte der Tage gemessen.
+Danach folgen vier Sätze: an wie vielen Tagen es zu wenig war, an wie vielen Tagen viel übrig blieb, der Durchschnitt und der höchste Tag, und was du jetzt hast neben dem, was ideal ist.
 
-**Beispiel (Demodaten).** 2024 hatte die Batterie 5 kWh: 59 % genutzt, 311 € verpasst, Optimum 11 kWh. Ab 2025 hat die Batterie 10 kWh: 96 % genutzt und nur noch 34 € verpasst. So liest du aus der Tabelle ab, dass sich der Schritt von 5 auf 10 kWh gelohnt hat.
+Darunter steht pro Zeitraum ein Feld, das neueste zuerst. Es zeigt, was benötigt wurde neben dem, was verfügbar war, ob es **passt** oder **zu klein** ist, und was es gebracht hat *von* dem, was möglich war.
+
+- Es werden nur echte Tagesbeträge addiert. Nichts wird auf einen ganzen Monat oder ein ganzes Jahr hochgerechnet. Bei einem laufenden Zeitraum steht, wie viele Tage er enthält, zum Beispiel 4/7 T.
+- Was ideal benötigt wird, wird pro Zeitraum bestimmt. Ein Winter- und ein Sommerquartal können also anders ausfallen, und ein ganzes Jahr kann *passen*, während ein Winterquartal trotzdem etwas verpasst hat.
+- Das Zeichen vorne (▲, ▼ oder =) sagt, ob deine Batterie besser, schlechter oder gleich gut passte wie im Zeitraum davor.
+- Ein graues Feld hat weniger als die Hälfte der Tage gemessen.
+
+**Beispiel (erfundene Daten).** In Woche 51 wurden im Schnitt 11,0 kWh pro Tag benötigt, und die Batterie hat etwa 10. Das Feld sagt *zu klein*: 7,05 € gebracht von 8,10 € möglich. In Woche 50 waren es 9,0 kWh, und das *passt*.
 
 ## Worauf du achten solltest
 
@@ -65,9 +71,8 @@ Unter dem Diagramm steht pro Zeitraum eine Zeile: Jahre (bis 5), Quartale und di
 - **Die Ladeleistung zählt nicht.** Die Empfehlung betrifft nur kWh, nicht wie schnell die Batterie laden oder entladen kann.
 - **Deine HBC-Einstellungen sind maßgeblich.** Änderst du in HBC den minimalen Preisunterschied oder die Anzahl günstiger und teurer Stunden, rechnet die Empfehlung ab dem nächsten Tag damit.
 
-## Speichern und ein- oder ausschalten
+## Speichern
 
+- Die Kapazitätsempfehlung ist ein fester Teil von Batterijplan und misst immer. Du musst nichts einschalten. Der Schalter *Experiment Kapazität* ist entfallen; was du schon gemessen hattest, ist noch da.
 - Die Tageseinträge bleiben **5 Jahre** gespeichert. Sie sind Teil des Home-Assistant-Backups und bleiben bei einem Update erhalten.
-- Du schaltest das Experiment ein oder aus unter **Einstellungen → Experte → Experiment Kapazität**.
-  - **Aus:** es werden keine neuen Tage gemessen und die Schaltfläche Kapazität verschwindet. Alles bereits Gemessene bleibt gespeichert.
-  - **Wieder an:** die früher gemessenen Tage sind noch da. Tage, die du gerade verpasst hast, werden ergänzt, solange die Verbrauchsdaten dieser Tage noch verfügbar sind.
+- Tage, die verpasst wurden, werden ergänzt, solange die Verbrauchsdaten dieser Tage noch verfügbar sind.

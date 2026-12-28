@@ -44,7 +44,7 @@ The plan always keeps a reserve in the battery that it does not plan to use. It 
 - **With better forecasts** it drops to at least 3 %. Only the weaker of the two forecasts counts: house use (the reliability you already see on the dashboard) and solar (the morning forecast against the measured solar, over the last 14 days, from 3 days on).
 - **Your own Safety margin is the minimum**, the capacity the maximum.
 
-Measuring the solar needs the solar power sensor (*Settings*, *Sensors*). Without it only the use forecast counts.
+Measuring the solar needs the solar power sensor (*Settings*, tile *Meter and solar*, or the *Sensors* button). Without it only the use forecast counts.
 
 You see it in `reserve_plan` (`kwh`, `eigen`, `geleerd`, `betrouwbaar`) and `zon_betrouwbaar` (`pct`, `dagen`, `afwijking_kwh`) of `sensor.batterijplan`.
 
@@ -72,7 +72,7 @@ Under *Dynamic*, HBC only charges from the grid in the quarters HBC itself calls
 - **Only from Dynamic.** When HBC is on something else you chose (Timed, Full stop, Self-consumption …), Batterijplan does not take over. If you choose another strategy during such a block yourself, it stays.
 - **Live off** puts HBC straight back on Dynamic.
 
-The rule is **off** by default, because it switches HBC's main strategy. You find it in *Settings*, *Rules*.
+The rule is **off** by default, because it switches HBC's main strategy. You find it in *Settings*, *Control and rules*.
 
 ## Sell reserve automatic (rule)
 
@@ -99,7 +99,7 @@ The chosen reserve is on the status card (row *Sell reserve*) and next to the ru
 - `eigen`: your saved own value;
 - `plan_kwh`: the house use until the next cheap quarter, without the reserve.
 
-The rule is **off** by default. You find it under *Settings*, *Rules*.
+The rule is **off** by default. You find it under *Settings*, *Control and rules*.
 
 ## Names for own cards and HBC+
 

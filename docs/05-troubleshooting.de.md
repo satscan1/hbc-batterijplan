@@ -13,7 +13,7 @@ Der Sensor `sensor.batterijplan` ist *unbekannt*, solange es keinen Plan gibt. E
 
 | Prüfung | Was zu tun ist |
 |---|---|
-| Die nutzbare Kapazität ist ausgefüllt. | Trage sie ein (*Einstellungen → Basis*, oder *Konfigurieren* bei der Integration). Bei 0 gibt es keinen Plan. |
+| Die nutzbare Kapazität ist ausgefüllt. | Trage sie ein (*Einstellungen → Batterien und HBC*, oder *Konfigurieren* bei der Integration). Bei 0 gibt es keinen Plan. |
 | HBC hat Preise mit Labels. | Prüfe, ob HBC auf Dynamic steht und ob die Preise eintreffen (`sensor.hbc_energy_prices_data`). |
 | Batterijplan kann die Ladung **aller** Batterien lesen. | Prüfe in HBC die Anzahl der Batterien (`input_number.house_battery_count`) und ob der Ladestand jeder Batterie verfügbar ist. Eine Batterie ohne Wert genügt für einen leeren Plan. |
 | Die Sensoren sind gewählt und melden einen Wert. | Öffne den Knopf *Sensoren*. Ein Sensor, der *nicht verfügbar* oder *unbekannt* ist, liefert keinen Hausverbrauch und nichts zum Lernen. |
@@ -41,7 +41,7 @@ Entferne die `_2`-Entitäten nicht von Hand, bevor das passiert ist.
 | *Live*, die Regeln und die Felder in *Einstellungen* zeigen *Nicht verfügbar* | Die Integration ist nicht gestartet. Schau in *Einstellungen → System → Protokolle* nach "batterijplan" und starte Home Assistant neu. |
 | Die Karten sind in der falschen Sprache | Die Karten folgen der Sprache deines **Profils** in Home Assistant (dein Name unten links → Sprache). In deinem eigenen Dashboard kannst du an einer Karte `taal: nl`, `en` oder `de` setzen. |
 | Die Grafik zeigt keine durchgezogene Linie (gemessene Ladung) | Dein Recorder speichert `sensor.batterijplan_lading` nicht. Nimm ihn in deine Include-Liste auf und starte neu. Siehe [01 · Installation](01-installation.de.md#recorder-nur-wenn-du-eine-include-liste-nutzt). |
-| Die Beträge im Plan sind viel zu hoch | Liefert HBC all-in-Preise? Stelle *Preise von HBC* auf *all-in*, sonst rechnet Batterijplan Aufschlag und MwSt. doppelt. |
+| Die Beträge im Plan sind viel zu hoch | Liefert HBC all-in-Preise? Stelle *Was der Preis enthält* auf *All-in* (*Einstellungen → Vertrag und Preise*), sonst rechnet Batterijplan die Steuer, den Einkaufsaufschlag und die MwSt. doppelt. |
 
 ## Sonne und Verbrauch
 
@@ -58,6 +58,6 @@ Entferne die `_2`-Entitäten nicht von Hand, bevor das passiert ist.
 |---|---|
 | **HBC steht nicht auf Dynamic** | Batterijplan steuert dann nichts und der Zähler zählt nichts. Die Statuskarte zeigt die Strategie von HBC. Stelle HBC zurück auf **Dynamic**: Der Plan rechnet sofort neu und steuert wieder nach. War *Live* an? Dann werden deine eigenen Modi zurückgesetzt, sobald HBC Dynamic verlässt. |
 | Live ist an, aber die Batterie tut nicht, was der Plan sagt | Steht HBC auf **Full control** und **Dynamic**? Schau ins Logbuch unter "Batterijplan": Jede Änderung steht dort. HBC liest seine Modi pro Viertelstunde, eine Änderung wirkt also erst ab der nächsten Viertelstunde. |
-| Es wird nichts gesteuert | Vielleicht ist eine Regel aus (*Einstellungen → Regeln*), oder der Plan hat in den nächsten Viertelstunden nichts Besseres als HBC. Das ist normal. |
+| Es wird nichts gesteuert | Vielleicht ist eine Regel aus (*Einstellungen → Steuern und Regeln*), oder der Plan hat in den nächsten Viertelstunden nichts Besseres als HBC. Das ist normal. |
 | Nach Live aus steht HBC anders als vorher | Batterijplan stellt die Modi zurück, die es sich gemerkt hat, als du *Live* eingeschaltet hast. Hast du sie danach selbst geändert, während *Live* an war, stelle sie selbst zurück. |
 | Der Zähler bewegt sich nicht | Er zählt nur mit *Live* an **und** HBC auf Dynamic. Sonst zählt es als *Schatten*. |

@@ -3,7 +3,7 @@
 *English: [01-installation.md](01-installation.md) · Nederlands: [01-installation.nl.md](01-installation.nl.md)*
 
 **Kurz gesagt**
-- Batterijplan ist eine Home-Assistant-Integration. Du installierst sie mit HACS und richtest sie in einem Formular ein. Keine YAML-Datei, keine Karten registrieren, kein Dashboard einfügen.
+- Batterijplan ist eine Home-Assistant-Integration. Du installierst sie mit dem Marketplace und richtest sie in einem Formular ein. Keine YAML-Datei, keine Karten registrieren, kein Dashboard einfügen.
 - Die Karten und das Dashboard gehören zur Integration. Das Dashboard erscheint in der Seitenleiste unter `/batterijplan`.
 - Node-RED brauchst du dafür nicht. Rechne mit etwa zehn Minuten.
 - Nach der Installation steht Batterijplan im **Schattenmodus**: Es rechnet mit, steuert aber noch nichts.
@@ -12,7 +12,7 @@
 
 | Nötig | Warum |
 |---|---|
-| Home Assistant 2026.10.1 oder neuer, mit [HACS](https://hacs.xyz) | Du installierst Batterijplan über HACS. |
+| Home Assistant 2026.10.1 oder neuer, mit dem [Marketplace](https://hacs.xyz) | Du installierst Batterijplan über den Marketplace. |
 | HBC Version 4.14 oder neuer, auf **Full control** und Strategie **Dynamic** | Batterijplan liest die Labels, die HBC pro Viertelstunde vergibt (günstig, teuer, normal), die Ladung jeder Batterie und die *Schwelle*. |
 | Ein dynamischer Stromvertrag mit Viertelstunden- oder Stundenpreisen | Ohne Preisunterschiede gibt es nichts zu verteilen. HBC darf die Preise ohne Aufschläge oder all-in liefern; das stellst du im Formular unter *Preise von HBC* ein. |
 | Solcast-Solarprognose (Integration *Solcast PV Forecast*) | Für die erwartete Sonne pro halber Stunde. Niederländische und englische Sensornamen funktionieren beide. Keine Solaranlage? Dann rechnet Batterijplan mit 0 Sonne. |
@@ -26,10 +26,10 @@ Stelle HBC auf **Full control** und Strategie **Dynamic**. Die Schwelle in HBC (
 
 Welche HBC-Modi du für günstig, normal und teuer eingestellt hast, spielt für die Installation keine Rolle. Batterijplan merkt sie sich und stellt sie zurück, wenn du *Live* ausschaltest. Siehe [03 · So funktioniert es](03-how-it-works.de.md#was-batterijplan-in-hbc-steuert).
 
-## Schritt 2 — Mit HACS installieren
+## Schritt 2 — Mit dem Marketplace installieren
 
-1. Suche in HACS nach **HBC Batterijplan** und wähle **Herunterladen**.
-2. Du findest sie nicht? Füge sie als benutzerdefiniertes Repository hinzu: öffne in HACS das Menü (⋮) oben rechts und wähle **Benutzerdefinierte Repositories**. Repository: `https://github.com/satscan1/hbc-batterijplan`, Kategorie **Integration**. Hinzufügen, dann **HBC Batterijplan** suchen und **Herunterladen** wählen.
+1. Suche im Marketplace nach **HBC Batterijplan** und wähle **Herunterladen**.
+2. Du findest sie nicht? Füge sie als benutzerdefiniertes Repository hinzu: öffne im Marketplace das Menü (⋮) oben rechts und wähle **Benutzerdefinierte Repositories**. Repository: `https://github.com/satscan1/hbc-batterijplan`, Kategorie **Integration**. Hinzufügen, dann **HBC Batterijplan** suchen und **Herunterladen** wählen.
 3. Starte Home Assistant neu.
 
 ## Schritt 3 — Integration hinzufügen
@@ -48,8 +48,8 @@ Das Formular:
 | Sensor Ladestation (optional) | Ladeleistung deiner Ladestation in W | darf leer bleiben |
 | Nutzbare Kapazität der Batterien | was deine Batterien zusammen *wirklich* liefern können, über der Untergrenze in HBC | 2 × 5,12 kWh bei 12 % Untergrenze ≈ 9,0 kWh |
 | Sicherheitsmarge | Ladung, mit der der Plan nie rechnet | 0,3 kWh |
-| Preise von HBC | *Reiner Börsenpreis*, wenn HBC den reinen Marktpreis liefert (Standard); *All-in-Preis*, wenn HBC den Preis mit Steuern, Aufschlag und MwSt. liefert. Bei all-in rechnet Batterijplan nichts dazu. | rein |
-| Aufschlag pro kWh ohne MwSt. | was dein Anbieter pro kWh auf den Börsenpreis aufschlägt, ohne MwSt. Manche Anbieter (zum Beispiel Zonneplan) nennen das *Opslag* oder *Inkoopvergoeding*: schau in deinen Vertrag. Wird bei all-in-Preisen nicht benutzt. | siehe Vertrag |
+| Preise von HBC | *Reiner Börsenpreis*, wenn HBC den reinen Marktpreis liefert (Standard); *Inklusive MwSt.*, wenn nur die MwSt. darin ist; *All-in-Preis*, wenn HBC den Preis mit Steuern, Einkaufsaufschlag und MwSt. liefert. Bei all-in rechnet Batterijplan nichts zu deinem Einkaufspreis dazu. | rein |
+| Aufschlag pro kWh ohne MwSt. | was dein Lieferant pro kWh auf den Börsenpreis aufschlägt, ohne MwSt. Im Dashboard heißt das **Einkaufsaufschlag**. Die Energiesteuer gehört nicht dazu: Die trägt Batterijplan selbst ein. Bei all-in-Preisen nutzt Batterijplan den Betrag nur für die Einspeisung. | siehe Vertrag |
 | Vertragsbeginn (optional) | der Tag, an dem dein Vertragsjahr beginnt (das Jahr spielt keine Rolle). Der Zähler *Mehrwert dieses Vertragsjahr* folgt diesem Datum. | 9. Dezember |
 
 Mehrere Wechselrichter und kein Sensor mit der Summe? Lege einen Helfer an: *Einstellungen → Geräte & Dienste → Helfer → Helfer erstellen → Status mehrerer Sensoren kombinieren*, Typ **Summe**.
@@ -69,14 +69,15 @@ Den Rest änderst du später: Drücke bei der Integration auf **Konfigurieren**.
 
 | Feld | Standard | Bedeutung |
 |---|---|---|
-| Land | Niederlande | Niederlande (NL), Deutschland (DE) oder Belgien (Flandern, BE). Siehe [03 · So funktioniert es](03-how-it-works.de.md#land). |
-| MwSt. | 21 % | MwSt. auf das, was du einkaufst. |
-| Einspeise-Aufschlag (EUR/kWh) | 0,02 | Was du beim Einspeisen zusätzlich zum Börsenpreis bekommst. Bei Zonneplan ist das zum Beispiel die *Terugleververgoeding*. Schau in deinen Vertrag. |
-| Feste Einspeisevergütung (EUR/kWh) | 0,077 | Wird nur in Deutschland benutzt. Was du für jede eingespeiste kWh bekommst, unabhängig vom Börsenpreis. Der Standardwert ist der Satz für neue kleine Dachanlagen bis 10 kWp ab August 2026. Passe ihn an deinen eigenen Vertrag an. |
-| Tages-Einspeisebonus | 10 % | Zusätzlicher Prozentsatz auf einen positiven Einspeisepreis tagsüber. 0 = keiner. |
+| MwSt. | die deines Landes | MwSt. auf das, was du einkaufst: 21 % in den Niederlanden, 6 % in Belgien, 19 % in Deutschland. |
+| Einspeise-Aufschlag (EUR/kWh) | 0,02 in den Niederlanden, sonst 0 | Was du beim Einspeisen zusätzlich zum Börsenpreis bekommst. Ein Minus bedeutet Kosten. Schau in deinen Vertrag. |
+| Feste Einspeisevergütung (EUR/kWh) | 0,077 | Wird nur benutzt, wenn du für das Einspeisen einen festen Betrag bekommst, wie in Deutschland. Du bekommst ihn für jede eingespeiste kWh, unabhängig vom Börsenpreis. Der Standardwert ist der Satz für neue kleine Dachanlagen bis 10 kWp ab August 2026. Passe ihn an deinen eigenen Vertrag an. |
+| Tages-Einspeisebonus | 10 % in den Niederlanden, sonst 0 | Zusätzlicher Prozentsatz auf einen positiven Einspeisepreis tagsüber. 0 = keiner. |
 | Tagsüber ab / bis (Uhr) | 8 / 17 | Die Stunden für diesen Bonus. Jede Viertelstunde mit Sonne zählt ebenfalls als Tag. |
 
-Die Sensoren, Kapazität, Marge, Preise, Aufschlag und das Vertragsdatum änderst du auch im Dashboard unter **Einstellungen**.
+Im Formular stehen auch die Felder für einen Festvertrag und für Flandern. Sie werden in [07 · Verträge, Nebenzeiten und Flandern](07-contracts-and-flanders.de.md) erklärt.
+
+Alles änderst du auch im Dashboard, unter **Einstellungen**. Dort wählst du in der Kachel **Vertrag und Preise** deinen Lieferanten, und Batterijplan trägt die Beträge für dich ein. Das Land kommt aus Home Assistant; stimmt das nicht für deinen Vertrag, wählst du es ebenfalls dort. Siehe [Vertrag und Preise](07-contracts-and-flanders.de.md#vertrag-und-preise).
 
 ## Schritt 4 — Dashboard öffnen
 
@@ -122,7 +123,7 @@ Passt das? Dann schalte **Live** ein. Wie das funktioniert, steht in [03 · So f
 Hast du Batterijplan als Paket genutzt (`packages/batterijplan.yaml`), mit den Karten in `www/batterijplan` und einem selbst eingefügten Dashboard? Dann gehe so vor, in dieser Reihenfolge:
 
 1. **Sichere Home Assistant** (*Einstellungen → System → Backups*). Der alte Knopf *Backup erstellen* ist dafür nicht nötig.
-2. **Installiere die Integration** mit HACS (Schritt 2 und 3 oben) und starte neu.
+2. **Installiere die Integration** mit dem Marketplace (Schritt 2 und 3 oben) und starte neu.
 3. Füge die Integration hinzu. Weil das Paket noch da ist, bekommst du jetzt eine Auswahl. Wähle **Aus dem Batterieplan-Paket übernehmen**. Batterijplan übernimmt deine Einstellungen (Sensoren, Kapazität, Marge, Preise, Aufschlag, Vertragsbeginn), das **gelernte Verbrauchsprofil** und den **Zähler**. Du siehst das Formular noch einmal, ausgefüllt. Prüfe es und sende es ab.
 4. **Entferne das Paket.** Lösche `packages/batterijplan.yaml` (und, falls vorhanden, `packages/batterijplan_proef.yaml`).
 5. **Entferne die alten Karten.** Lösche den Ordner `www/batterijplan/`. Entferne die Ressource `/local/batterijplan/batterijplan-cards.js` unter *Einstellungen → Dashboards → ⋮ → Ressourcen*.
@@ -137,11 +138,11 @@ Gut zu wissen:
 - Die Summe des Zählers wird übernommen. Der Zähler *Mehrwert dieses Vertragsjahr* beginnt bei der Übernahme neu.
 - *Live* wird nie übernommen: Es steht nach der Installation immer auf **aus**, die Integration ändert also nichts in HBC. Schalte *Live* des Pakets selbst aus und danach *Live* der Integration ein, wenn du bereit bist.
 
-## Auf 2.0.0 aktualisieren
+## Auf 2.5.0 aktualisieren
 
-**2.0.0** ist eine vollständige Version. HACS bietet sie von selbst an.
+**2.5.0** ist ein Release. Der Marketplace bietet sie von selbst an.
 
-1. Öffne **HBC Batterijplan** in HACS und wähle **Aktualisieren** (oder das Menü (⋮) → **Erneut herunterladen** und dann Version **2.0.0**).
+1. Öffne **HBC Batterijplan** im Marketplace und wähle **Aktualisieren** (oder das Menü (⋮) → **Erneut herunterladen** und dann Version **2.5.0**).
 2. Starte Home Assistant neu.
 
-Deine Einstellungen, der gelernte Verbrauch und der Zähler bleiben. Eine ältere Version wählst du auf demselben Weg über **Erneut herunterladen**. Was neu ist, steht in [07 · Verträge, Nebenzeiten und Flandern](07-contracts-and-flanders.de.md) und [08 · Klüger rechnen](08-calculation.de.md). Melde, was dir auffällt, über [Issues](https://github.com/satscan1/hbc-batterijplan/issues), mit deiner HBC-Version und deinem Land.
+Deine Einstellungen, der gelernte Verbrauch und der Zähler bleiben. Eine ältere Version wählst du auf demselben Weg über **Erneut herunterladen**. Was neu ist, steht in [CHANGELOG.md](../CHANGELOG.md). Melde, was dir auffällt, über [Issues](https://github.com/satscan1/hbc-batterijplan/issues), mit deiner HBC-Version und deinem Land.

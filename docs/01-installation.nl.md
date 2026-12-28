@@ -3,7 +3,7 @@
 *English: [01-installation.md](01-installation.md) · Deutsch: [01-installation.de.md](01-installation.de.md)*
 
 **In het kort**
-- Batterijplan is een Home Assistant-integratie. Je installeert hem met HACS en stelt hem in met een formulier. Geen YAML-bestand, geen kaarten registreren, geen dashboard plakken.
+- Batterijplan is een Home Assistant-integratie. Je installeert hem met de Marketplace en stelt hem in met een formulier. Geen YAML-bestand, geen kaarten registreren, geen dashboard plakken.
 - De kaarten en het dashboard zitten in de integratie. Het dashboard staat in de zijbalk op `/batterijplan`.
 - Je hebt er geen Node-RED voor nodig. Reken op ongeveer tien minuten.
 - Na de installatie staat Batterijplan in **schaduwmodus**: hij rekent mee, maar stuurt nog niets.
@@ -12,7 +12,7 @@
 
 | Nodig | Waarom |
 |---|---|
-| Home Assistant 2026.10.1 of nieuwer, met [HACS](https://hacs.xyz) | Je installeert Batterijplan via HACS. |
+| Home Assistant 2026.10.1 of nieuwer, met de [Marketplace](https://hacs.xyz) | Je installeert Batterijplan via de Marketplace. |
 | HBC versie 4.14 of nieuwer, op **Full control** en strategie **Dynamic** | Batterijplan leest de labels die HBC per kwartier maakt (goedkoop, duur, gewoon), de lading van elke batterij en het *drempelverschil*. |
 | Een dynamisch energiecontract met kwartier- of uurprijzen | Zonder prijsverschillen valt er niets te verdelen. HBC mag de prijzen kaal of all-in geven; dat stel je in het formulier in bij *Prijzen van HBC*. |
 | Solcast zonneverwachting (integratie *Solcast PV Forecast*) | Voor de verwachte zon per half uur. Nederlandse en Engelse sensornamen werken allebei. Geen zonnepanelen? Dan rekent Batterijplan met 0 zon. |
@@ -26,10 +26,10 @@ Zet HBC op **Full control** en strategie **Dynamic**. Het drempelverschil in HBC
 
 Welke HBC-standen je nu hebt voor goedkoop, gewoon en duur maakt voor de installatie niet uit. Batterijplan onthoudt ze en zet ze terug als je *Live* uitzet. Zie [03 · Hoe het werkt](03-how-it-works.nl.md#wat-batterijplan-in-hbc-stuurt).
 
-## Stap 2 — Installeren met HACS
+## Stap 2 — Installeren met de Marketplace
 
-1. Zoek in HACS naar **HBC Batterijplan** en kies **Downloaden**.
-2. Zie je hem niet? Voeg hem dan toe als aangepaste repository: open in HACS het menu (⋮) rechtsboven en kies **Aangepaste repositories**. Repository: `https://github.com/satscan1/hbc-batterijplan`, categorie **Integratie**. Voeg toe, zoek dan **HBC Batterijplan** en kies **Downloaden**.
+1. Zoek in de Marketplace naar **HBC Batterijplan** en kies **Downloaden**.
+2. Zie je hem niet? Voeg hem dan toe als aangepaste repository: open in de Marketplace het menu (⋮) rechtsboven en kies **Aangepaste repositories**. Repository: `https://github.com/satscan1/hbc-batterijplan`, categorie **Integratie**. Voeg toe, zoek dan **HBC Batterijplan** en kies **Downloaden**.
 3. Herstart Home Assistant.
 
 ## Stap 3 — Integratie toevoegen
@@ -48,8 +48,8 @@ Het formulier:
 | Sensor laadpaal (optioneel) | laadvermogen van je laadpaal in W | mag leeg blijven |
 | Bruikbare capaciteit van de batterijen | wat je batterijen samen *echt* kunnen leveren, boven de ondergrens in HBC | 2 × 5,12 kWh met 12 % ondergrens ≈ 9,0 kWh |
 | Veiligheidsmarge | lading waar het plan nooit op rekent | 0,3 kWh |
-| Prijzen van HBC | *Kale beursprijs* als HBC de kale marktprijs geeft (standaard); *All-in prijs* als HBC de prijs met belasting, opslag en btw geeft. Bij all-in telt Batterijplan zelf niets op. | kaal |
-| Opslag per kWh excl. btw | wat je leverancier per kWh boven de beursprijs rekent, zonder btw. Sommige leveranciers (bijvoorbeeld Zonneplan) noemen dit een *opslag* of *inkoopvergoeding*: kijk in je contract. Niet gebruikt bij all-in prijzen. | zie je contract |
+| Prijzen van HBC | *Kale beursprijs* als HBC de kale marktprijs geeft (standaard); *Inclusief btw* als alleen de btw erin zit; *All-in prijs* als HBC de prijs met belasting, inkoopvergoeding en btw geeft. Bij all-in telt Batterijplan niets op bij je inkoopprijs. | kaal |
+| Opslag per kWh excl. btw | wat je leverancier per kWh boven de beursprijs rekent, zonder btw. In het dashboard heet dit **Inkoopvergoeding**. De energiebelasting hoort hier niet bij: die vult Batterijplan zelf in. Bij all-in prijzen gebruikt Batterijplan het bedrag alleen voor de teruglevering. | zie je contract |
 | Ingangsdatum energiecontract (optioneel) | de dag waarop je contractjaar begint (het jaartal maakt niet uit). De teller *meerwaarde dit contractjaar* volgt deze datum. | 9 december |
 
 Meerdere omvormers en geen sensor met het totaal? Maak een helper: *Instellingen → Apparaten & diensten → Helpers → Helper maken → De status van meerdere sensoren combineren*, type **Som**.
@@ -69,14 +69,15 @@ De rest wijzig je later: druk bij de integratie op **Configureren**. Naast de ve
 
 | Veld | Standaard | Betekenis |
 |---|---|---|
-| Land | Nederland | Nederland (NL), Duitsland (DE) of België (Vlaanderen, BE). Zie [03 · Hoe het werkt](03-how-it-works.nl.md#land). |
-| Btw | 21 % | Btw over wat je inkoopt. |
-| Toeslag terugleveren (EUR/kWh) | 0,02 | Wat je bovenop de beursprijs krijgt als je teruglevert. Bij Zonneplan is dit bijvoorbeeld de *terugleververgoeding*. Kijk in je contract. |
-| Vaste terugleververgoeding (EUR/kWh) | 0,077 | Alleen gebruikt in Duitsland. Wat je krijgt voor elke kWh die je teruglevert, ongeacht de beursprijs. De standaardwaarde is het tarief voor nieuwe kleine dakinstallaties tot 10 kWp vanaf augustus 2026. Pas het aan je eigen contract aan. |
-| Dagbonus terugleveren | 10 % | Extra percentage op een positieve terugleverprijs overdag. 0 = geen. |
+| Btw | die van je land | Btw over wat je inkoopt: 21 % in Nederland, 6 % in België, 19 % in Duitsland. |
+| Toeslag terugleveren (EUR/kWh) | 0,02 in Nederland, anders 0 | Wat je bovenop de beursprijs krijgt als je teruglevert. Een min betekent kosten. Kijk in je contract. |
+| Vaste terugleververgoeding (EUR/kWh) | 0,077 | Alleen gebruikt als je een vast bedrag krijgt voor teruglevering, zoals in Duitsland. Je krijgt het voor elke kWh die je teruglevert, ongeacht de beursprijs. De standaardwaarde is het tarief voor nieuwe kleine dakinstallaties tot 10 kWp vanaf augustus 2026. Pas het aan je eigen contract aan. |
+| Dagbonus terugleveren | 10 % in Nederland, anders 0 | Extra percentage op een positieve terugleverprijs overdag. 0 = geen. |
 | Overdag vanaf / tot (uur) | 8 / 17 | De uren voor die bonus. Elk kwartier met zon telt ook als overdag. |
 
-De sensoren, capaciteit, marge, prijzen, opslag en de ingangsdatum wijzig je ook in het dashboard onder **Instellingen**.
+In het formulier staan ook de velden voor een vast contract en voor Vlaanderen. Die staan uitgelegd in [07 · Contracten, daluren en Vlaanderen](07-contracts-and-flanders.nl.md).
+
+Alles wijzig je ook in het dashboard, onder **Instellingen**. Daar kies je in de tegel **Contract en prijzen** je leverancier, en vult Batterijplan de bedragen voor je in. Het land komt uit Home Assistant; klopt dat niet voor je contract, dan kies je het daar ook. Zie [Contract en prijzen](07-contracts-and-flanders.nl.md#contract-en-prijzen).
 
 ## Stap 4 — Dashboard openen
 
@@ -122,7 +123,7 @@ Klopt dat? Zet dan **Live** aan. Hoe dat werkt staat in [03 · Hoe het werkt](03
 Gebruikte je Batterijplan als pakket (`packages/batterijplan.yaml`), met de kaarten in `www/batterijplan` en een dashboard dat je zelf hebt geplakt? Doe dan dit, in deze volgorde:
 
 1. **Maak een reservekopie** van Home Assistant (*Instellingen → Systeem → Back-ups*). De oude knop *Back-up maken* is hiervoor niet nodig.
-2. **Installeer de integratie** met HACS (stap 2 en 3 hierboven) en herstart.
+2. **Installeer de integratie** met de Marketplace (stap 2 en 3 hierboven) en herstart.
 3. Voeg de integratie toe. Omdat het pakket er nog staat, krijg je nu een keuze. Kies **Overnemen uit het Batterijplan-pakket**. Batterijplan neemt je instellingen over (sensoren, capaciteit, marge, prijzen, opslag, ingangsdatum), het **geleerde verbruiksprofiel** en de **teller**. Je ziet het formulier nog één keer, ingevuld. Controleer het en verzend.
 4. **Haal het pakket weg.** Verwijder `packages/batterijplan.yaml` (en, als je dat hebt, `packages/batterijplan_proef.yaml`).
 5. **Haal de oude kaarten weg.** Verwijder de map `www/batterijplan/`. Verwijder de bron `/local/batterijplan/batterijplan-cards.js` onder *Instellingen → Dashboards → ⋮ → Bronnen*.
@@ -137,11 +138,11 @@ Goed om te weten:
 - Het totaal van de teller wordt overgenomen. De teller *meerwaarde dit contractjaar* begint opnieuw bij het overnemen.
 - *Live* wordt nooit overgenomen: hij staat na de installatie altijd **uit**, dus de integratie wijzigt niets in HBC. Zet Live van het pakket zelf uit en zet daarna *Live* van de integratie aan als je zover bent.
 
-## Bijwerken naar 2.0.0
+## Bijwerken naar 2.5.0
 
-**2.0.0** is een volledige release. HACS biedt hem vanzelf aan.
+**2.5.0** is een release. De Marketplace biedt hem vanzelf aan.
 
-1. Open in HACS **HBC Batterijplan** en kies **Bijwerken** (of het menu (⋮) → **Opnieuw downloaden** en dan versie **2.0.0**).
+1. Open in de Marketplace **HBC Batterijplan** en kies **Bijwerken** (of het menu (⋮) → **Opnieuw downloaden** en dan versie **2.5.0**).
 2. Herstart Home Assistant.
 
-Je instellingen, het geleerde verbruik en de teller blijven. Een oudere versie kies je op dezelfde manier via **Opnieuw downloaden**. Wat nieuw is staat in [07 · Contracten, daluren en Vlaanderen](07-contracts-and-flanders.nl.md) en [08 · Slimmer rekenen](08-calculation.nl.md). Meld wat je merkt via [Issues](https://github.com/satscan1/hbc-batterijplan/issues), met je HBC-versie en je land.
+Je instellingen, het geleerde verbruik en de teller blijven. Een oudere versie kies je op dezelfde manier via **Opnieuw downloaden**. Wat nieuw is staat in [CHANGELOG.md](../CHANGELOG.md). Meld wat je merkt via [Issues](https://github.com/satscan1/hbc-batterijplan/issues), met je HBC-versie en je land.

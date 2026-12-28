@@ -3,7 +3,7 @@
 *Nederlands: [01-installation.nl.md](01-installation.nl.md) · Deutsch: [01-installation.de.md](01-installation.de.md)*
 
 **In short**
-- Batterijplan is a Home Assistant integration. You install it with HACS and set it up in a form. No YAML file, no cards to register, no dashboard to paste.
+- Batterijplan is a Home Assistant integration. You install it with the Marketplace and set it up in a form. No YAML file, no cards to register, no dashboard to paste.
 - The cards and the dashboard come with the integration. The dashboard appears in the sidebar at `/batterijplan`.
 - You do not need Node-RED for it. Count on about ten minutes.
 - After the installation Batterijplan is in **shadow mode**: it calculates along, but does not steer anything yet.
@@ -12,7 +12,7 @@
 
 | Needed | Why |
 |---|---|
-| Home Assistant 2026.10.1 or newer, with [HACS](https://hacs.xyz) | You install Batterijplan through HACS. |
+| Home Assistant 2026.10.1 or newer, with the [Marketplace](https://hacs.xyz) | You install Batterijplan through the Marketplace. |
 | HBC version 4.14 or newer, in **Full control** and strategy **Dynamic** | Batterijplan reads the labels HBC makes for each quarter (cheap, expensive, regular), the charge of each battery and the *threshold delta*. |
 | A dynamic energy contract with quarter-hour or hourly prices | Without price differences there is nothing to divide. HBC may give the prices bare or all-in; you set that in the form under *Prices from HBC*. |
 | Solcast solar forecast (integration *Solcast PV Forecast*) | For the expected sun per half hour. Both the Dutch and the English sensor names work. No solar panels? Then Batterijplan calculates with 0 sun. |
@@ -26,10 +26,10 @@ Set HBC to **Full control** and strategy **Dynamic**. The threshold delta in HBC
 
 Which HBC modes you have set for cheap, regular and expensive does not matter for the installation. Batterijplan remembers them and puts them back when you turn *Live* off. See [03 · How it works](03-how-it-works.md#what-batterijplan-steers-in-hbc).
 
-## Step 2 — Install with HACS
+## Step 2 — Install with the Marketplace
 
-1. In HACS, search for **HBC Batterijplan** and choose **Download**.
-2. Can't find it? Add it as a custom repository: in HACS, open the menu (⋮) at the top right and choose **Custom repositories**. Repository: `https://github.com/satscan1/hbc-batterijplan`, category **Integration**. Add it, then search for **HBC Batterijplan** and choose **Download**.
+1. In the Marketplace, search for **HBC Batterijplan** and choose **Download**.
+2. Can't find it? Add it as a custom repository: in the Marketplace, open the menu (⋮) at the top right and choose **Custom repositories**. Repository: `https://github.com/satscan1/hbc-batterijplan`, category **Integration**. Add it, then search for **HBC Batterijplan** and choose **Download**.
 3. Restart Home Assistant.
 
 ## Step 3 — Add the integration
@@ -48,8 +48,8 @@ The form:
 | EV charger power sensor (optional) | charging power of your car charger in W | may stay empty |
 | Usable capacity of the batteries | what your batteries together can *really* deliver, above the lower limit in HBC | 2 × 5.12 kWh with a 12 % lower limit ≈ 9.0 kWh |
 | Safety margin | charge the plan never counts on | 0.3 kWh |
-| Prices from HBC | *Raw exchange price* if HBC gives the bare market price (the default); *All-in price* if HBC gives the price with tax, mark-up and VAT. With all-in, Batterijplan adds nothing itself. | raw |
-| Supplier mark-up per kWh excl. VAT | what your supplier adds per kWh on top of the exchange price, excluding VAT. Some suppliers (for example Zonneplan) call this a *storage* or *inkoopvergoeding*: look in your contract. Not used with all-in prices. | see your contract |
+| Prices from HBC | *Raw exchange price* if HBC gives the bare market price (the default); *Including VAT* if only the VAT is in it; *All-in price* if HBC gives the price with tax, purchase fee and VAT. With all-in, Batterijplan adds nothing to your purchase price. | raw |
+| Supplier mark-up per kWh excl. VAT | what your supplier adds per kWh on top of the exchange price, excluding VAT. In the dashboard this is called **Purchase fee**. The energy tax is not part of it: Batterijplan fills that in itself. With all-in prices Batterijplan only uses the amount for the feed-in. | see your contract |
 | Contract start date (optional) | the day your contract year starts (the year does not matter). The counter *added value this period* follows this date. | 9 December |
 
 Several inverters and no sensor with the total? Create a helper: *Settings → Devices & services → Helpers → Create helper → Combine the state of several sensors*, type **Sum**.
@@ -69,14 +69,15 @@ You change the rest later: on the integration, press **Configure**. Next to the 
 
 | Field | Default | Meaning |
 |---|---|---|
-| Country | Netherlands | Netherlands (NL), Germany (DE) or Belgium (Flanders, BE). See [03 · How it works](03-how-it-works.md#country). |
-| VAT | 21 % | VAT on what you buy. |
-| Feed-in add-on (EUR/kWh) | 0.02 | What you get on top of the exchange price when you feed in. With Zonneplan, for example, this is the *terugleververgoeding*. Check your contract. |
-| Fixed feed-in tariff (EUR/kWh) | 0.077 | Only used in Germany. What you get for every kWh you feed in, whatever the exchange price. The default is the tariff for new small roof installations up to 10 kWp from August 2026. Change it to match your own contract. |
-| Daytime feed-in bonus | 10 % | Extra percentage on a positive feed-in price in the daytime. 0 = none. |
+| VAT | that of your country | VAT on what you buy: 21 % in the Netherlands, 6 % in Belgium, 19 % in Germany. |
+| Feed-in add-on (EUR/kWh) | 0.02 in the Netherlands, otherwise 0 | What you get on top of the exchange price when you feed in. A minus means costs. Check your contract. |
+| Fixed feed-in tariff (EUR/kWh) | 0.077 | Only used when you get a fixed amount for feeding in, as in Germany. You get it for every kWh you feed in, whatever the exchange price. The default is the tariff for new small roof installations up to 10 kWp from August 2026. Change it to match your own contract. |
+| Daytime feed-in bonus | 10 % in the Netherlands, otherwise 0 | Extra percentage on a positive feed-in price in the daytime. 0 = none. |
 | Daytime from / until (hour) | 8 / 17 | The hours for that bonus. Every quarter with sun counts as daytime too. |
 
-The sensors, capacity, margin, prices, mark-up and the start date can also be changed in the dashboard under **Settings**.
+The form also has the fields for a fixed contract and for Flanders. They are explained in [07 · Contracts, off-peak hours and Flanders](07-contracts-and-flanders.md).
+
+You can also change everything in the dashboard, under **Settings**. There you choose your supplier in the tile **Contract and prices**, and Batterijplan fills in the amounts for you. The country comes from Home Assistant; if that is not right for your contract, you choose it there too. See [Contract and prices](07-contracts-and-flanders.md#contract-and-prices).
 
 ## Step 4 — Open the dashboard
 
@@ -122,7 +123,7 @@ Does that add up? Then turn on **Live**. How that works is in [03 · How it work
 Did you use Batterijplan as a package (`packages/batterijplan.yaml`), with the cards in `www/batterijplan` and a dashboard you pasted? Then do this, in this order:
 
 1. **Make a back-up** of Home Assistant (*Settings → System → Backups*). The old *Make back-up* button is not needed for this.
-2. **Install the integration** with HACS (steps 2 and 3 above) and restart.
+2. **Install the integration** with the Marketplace (steps 2 and 3 above) and restart.
 3. Add the integration. Because the package is still there, you now get a choice. Choose **Take over from the Batterijplan package**. Batterijplan takes over your settings (sensors, capacity, margin, prices, mark-up, start date), the **learned usage profile** and the **counter**. You see the form once more, filled in. Check it and submit.
 4. **Remove the package.** Delete `packages/batterijplan.yaml` (and, if you have it, `packages/batterijplan_proef.yaml`).
 5. **Remove the old cards.** Delete the folder `www/batterijplan/`. Remove the resource `/local/batterijplan/batterijplan-cards.js` under *Settings → Dashboards → ⋮ → Resources*.
@@ -137,11 +138,11 @@ Good to know:
 - The total of the counter is taken over. The counter *added value this period* starts again at the takeover.
 - *Live* is never taken over: it always starts **off**, so the integration changes nothing in HBC. Turn the package's Live off yourself, then turn *Live* on in the integration when you are ready.
 
-## Updating to 2.0.0
+## Updating to 2.5.0
 
-**2.0.0** is a full release. HACS offers it by itself.
+**2.5.0** is a release. The Marketplace offers it by itself.
 
-1. Open **HBC Batterijplan** in HACS and choose **Update** (or the menu (⋮) → **Redownload** and then version **2.0.0**).
+1. Open **HBC Batterijplan** in the Marketplace and choose **Update** (or the menu (⋮) → **Redownload** and then version **2.5.0**).
 2. Restart Home Assistant.
 
-Your settings, the learned usage and the counter stay. You choose an older version the same way via **Redownload**. What is new is explained in [07 · Contracts, off-peak hours and Flanders](07-contracts-and-flanders.md) and [08 · Smarter calculation](08-calculation.md). Report what you notice via [Issues](https://github.com/satscan1/hbc-batterijplan/issues), with your HBC version and your country.
+Your settings, the learned usage and the counter stay. You choose an older version the same way via **Redownload**. What is new is explained in [CHANGELOG.md](../CHANGELOG.md). Report what you notice via [Issues](https://github.com/satscan1/hbc-batterijplan/issues), with your HBC version and your country.

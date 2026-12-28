@@ -42,7 +42,7 @@ Een kwartier telt als **duur** als HBC het duur markeert, **of** als de prijs mi
 
 ## De regels
 
-Elke regel heeft een eigen schakelaar (op het dashboard onder *Instellingen*, tabblad **Regels**, en in de briefing). Alle vier staan standaard aan. Zet je een regel uit, dan doet het plan op die momenten wat HBC alleen doet.
+Elke regel heeft een eigen schakelaar (op het dashboard onder *Instellingen*, tegel **Sturen en regels**, en in de briefing). De vier regels hieronder staan standaard aan. Zet je een regel uit, dan doet het plan op die momenten wat HBC alleen doet. De twee andere regels, *Laden in elk goedkoop kwartier* en *Verkoopreserve automatisch*, staan standaard uit; zie [08 · Slimmer rekenen](08-calculation.nl.md).
 
 | Regel | Wat hij doet, in gewone taal |
 |---|---|
@@ -60,11 +60,11 @@ De vijf letters in het plan: **L** laden van het net, **O** ontladen, **H** vast
 ## De kosten
 
 Batterijplan rekent zonder salderen, dus inkoop en teruglevering hebben elk hun eigen prijs:
-- **Inkoop**: (beursprijs + opslag) × (1 + btw). Bij *all-in* prijzen: de prijs zoals HBC hem geeft.
-- **Teruglevering**: beursprijs + toeslag. Overdag (als er zon is, of tussen de uren die je instelt) krijgt een positieve prijs het bonuspercentage erbovenop.
+- **Inkoop**: (beursprijs + inkoopvergoeding + energiebelasting) × (1 + btw). Bij *all-in* prijzen: de prijs zoals HBC hem geeft.
+- **Teruglevering**: wat bij je contract hoort. Standaard is dat de beursprijs plus een toeslag. Overdag (als er zon is, of tussen de uren die je instelt) krijgt een positieve prijs het bonuspercentage erbovenop. In Duitsland is het een vast bedrag. Bij *all-in* prijzen haalt Batterijplan eerst de btw, de inkoopvergoeding en de energiebelasting eraf; zie [Teruglevering bij all-in prijzen](07-contracts-and-flanders.nl.md#teruglevering-bij-all-in-prijzen).
 - Lading die aan het eind van het plan nog in de batterij zit, telt tegen de laagste inkoopprijs in het plan.
 
-De opslag, de btw, de toeslag en de bonus zijn instellingen, geen vaste getallen. Een leverancier als Zonneplan heeft bijvoorbeeld een *opslag* in de inkoopprijs en een *terugleververgoeding* voor teruglevering; vul in wat jouw eigen contract zegt. Zie [01 · Installatie](01-installation.nl.md#expert-instellingen).
+Kies je leverancier in *Instellingen*, tegel **Contract en prijzen**, dan vult Batterijplan deze bedragen in. Je kunt elk bedrag zelf aanpassen. Btw en energiebelasting wisselen vanzelf mee met het nieuwe jaar. Zie [07 · Contract en prijzen](07-contracts-and-flanders.nl.md#contract-en-prijzen).
 
 ## Wat Batterijplan in HBC stuurt
 
@@ -131,13 +131,13 @@ Hij telt alleen als **Live** aan staat en HBC op **Dynamic** staat. Anders gaat 
 
 ## Land
 
-In de expert-instellingen kies je een land: Nederland (NL), Duitsland (DE) of België (Vlaanderen, BE). Het verandert hoe Batterijplan teruglevering waardeert en of het naar pieken kijkt.
+Batterijplan leest het land uit Home Assistant. Klopt dat niet voor je contract, kies dan zelf een land in *Contract en prijzen*. Het land bepaalt de btw, de energiebelasting, de lijst met leveranciers, de daluren en hoe Batterijplan teruglevering waardeert. Zie [07 · Land](07-contracts-and-flanders.nl.md#land).
 
-**Nederland (NL).** Zoals op deze pagina beschreven. Terugleveren levert de beursprijs plus je eigen toeslag op.
+**Nederland (NL).** Zoals op deze pagina beschreven. Terugleveren levert standaard de beursprijs plus een toeslag op, of wat bij je leverancier hoort.
 
-**Duitsland (DE).** Terugleveren levert de vaste terugleververgoeding uit de expert-instellingen op (standaard 0,077 EUR/kWh), niet de beursprijs. Laden en later terugleveren levert dus niets extra op. Daarom levert Batterijplan geen batterijstroom aan het net terug. Het gebruikt de lading alleen voor je eigen huis. Direktvermarktung en MiSpeL worden niet ondersteund.
+**Duitsland (DE).** Terugleveren levert de vaste terugleververgoeding uit *Contract en prijzen* op (standaard 0,077 EUR/kWh), niet de beursprijs. Laden en later terugleveren levert dus niets extra op. Daarom levert Batterijplan geen batterijstroom aan het net terug. Het gebruikt de lading alleen voor je eigen huis. Direktvermarktung en MiSpeL worden niet ondersteund.
 
-**België (BE, alleen Vlaanderen).** In Vlaanderen betaal je een capaciteitstarief: je hoogste kwartierafname van het net per maand telt, gemiddeld over 12 maanden, met een minimum van 2,5 kW. Batterijplan gebruikt hiervoor de importgrens van HBC (HBC *Settings*, *peak shaving import limit*; de entities zijn `input_boolean.house_battery_control_has_power_limit_import` en `input_number.house_battery_control_power_limit_import`). Netladen blijft samen met het verwachte huisverbruik onder die grens, en het plan houdt lading vast zodat HBC pieken kan afvlakken. Staat de grens in HBC uit? Dan doet Batterijplan niets met pieken. Onder 2500 W waarschuwt HBC dat er weinig regelruimte is. Wallonië en Brussel worden niet ondersteund.
+**België (BE).** Btw, energiebelasting en leveranciers zijn die van België. Voor Vlaanderen is er een eigen schakelaar, *Vlaanderen (capaciteitstarief)*: daar betaal je een capaciteitstarief: je hoogste kwartierafname van het net per maand telt, gemiddeld over 12 maanden, met een minimum van 2,5 kW. Batterijplan gebruikt hiervoor de importgrens van HBC (HBC *Settings*, *peak shaving import limit*; de entities zijn `input_boolean.house_battery_control_has_power_limit_import` en `input_number.house_battery_control_power_limit_import`). Netladen blijft samen met het verwachte huisverbruik onder die grens, en het plan houdt lading vast zodat HBC pieken kan afvlakken. Staat de grens in HBC uit? Dan doet Batterijplan niets met pieken. Onder 2500 W waarschuwt HBC dat er weinig regelruimte is. Wallonië en Brussel worden niet ondersteund.
 
 ## Wat het (nog) niet doet
 
@@ -156,7 +156,7 @@ In de expert-instellingen kies je een land: Nederland (NL), Duitsland (DE) of Be
 ### Pass-through en Solcast-namen (rc5)
 
 - **Doorgifte.** Staat Live uit, staat HBC niet op Dynamic, staat de regel *laden* uit, is er geen plan, of zijn reserve en maximum onbekend, dan geeft de sensor de echte zonvoorspelling 1:1 door. HBC doet dan precies wat het zonder Batterijplan deed. De bron is de sensor waar HBC eerder naar wees (onthouden zodra de aanwijzer niet op deze sensor staat), anders Solcast *resterend vandaag*. De attributen `modus`, `reden` en `bron` laten zien wat er gebeurt.
-- **Solcast-namen.** In Instellingen staan twee optionele velden, *Zonvoorspelling vandaag* en *morgen*. Een ingevuld veld wint altijd. Anders zoekt Batterijplan zelf: eerst Solcast op platform (taalonafhankelijk), dan de bekende namen in de volgorde Engels, Nederlands, Duits. Staat er niets, dan meldt het rapport *niet gevonden* met de tip om de velden te vullen.
+- **Solcast-namen.** In *Instellingen*, tegel *Meter en zon*, staan twee optionele velden, *Zonvoorspelling vandaag* en *morgen*. Een ingevuld veld wint altijd. Anders zoekt Batterijplan zelf: eerst Solcast op platform (taalonafhankelijk), dan de bekende namen in de volgorde Engels, Nederlands, Duits. Staat er niets, dan meldt het rapport *niet gevonden* met de tip om de velden te vullen.
 
 ### Advies en automatisch aanpassen van de HBC-instellingen (rc6)
 

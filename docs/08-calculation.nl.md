@@ -44,7 +44,7 @@ Het plan houdt altijd een reserve in de batterij die het niet inplant. Vroeger w
 - **Met betere voorspellingen** daalt hij tot minimaal 3 %. Telt hiervoor alleen de zwakste van de twee voorspellingen: het verbruik (de betrouwbaarheid die je al op het dashboard ziet) en de zon (de voorspelling van 's ochtends tegen de gemeten zon, over de laatste 14 dagen, vanaf 3 dagen).
 - **Je eigen Veiligheidsmarge is de ondergrens**, de capaciteit de bovengrens.
 
-Voor de zonmeting is de sensor voor zonne-energie nodig (*Instellingen*, *Sensoren*). Zonder die sensor telt alleen de voorspelling van het verbruik.
+Voor de zonmeting is de sensor voor zonne-energie nodig (*Instellingen*, tegel *Meter en zon*, of de knop *Sensoren*). Zonder die sensor telt alleen de voorspelling van het verbruik.
 
 Je ziet het in `reserve_plan` (`kwh`, `eigen`, `geleerd`, `betrouwbaar`) en `zon_betrouwbaar` (`pct`, `dagen`, `afwijking_kwh`) van `sensor.batterijplan`.
 
@@ -72,7 +72,7 @@ HBC laadt bij *Dynamic* alleen van het net in de kwartieren die HBC zelf goedkoo
 - **Alleen vanuit Dynamic.** Staat HBC op iets anders dat je zelf koos (Timed, Full stop, Self-consumption …), dan neemt Batterijplan het niet over. Kies je tijdens zo'n blok zelf een andere strategie, dan blijft die staan.
 - **Live uit** zet HBC direct terug op Dynamic.
 
-De regel staat standaard **uit**, omdat hij de hoofdstrategie van HBC wisselt. Je vindt hem in *Instellingen*, *Regels*.
+De regel staat standaard **uit**, omdat hij de hoofdstrategie van HBC wisselt. Je vindt hem in *Instellingen*, *Sturen en regels*.
 
 ## Verkoopreserve automatisch (regel)
 
@@ -99,7 +99,7 @@ De gekozen reserve staat op de statuskaart (rij *Verkoopreserve*) en bij de rege
 - `eigen`: jouw bewaarde waarde;
 - `plan_kwh`: het huisverbruik tot het volgende goedkope kwartier, zonder de reserve.
 
-De regel staat standaard **uit**. Je vindt hem in *Instellingen*, *Regels*.
+De regel staat standaard **uit**. Je vindt hem in *Instellingen*, *Sturen en regels*.
 
 ## Namen voor eigen kaarten en HBC+
 

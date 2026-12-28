@@ -1,10 +1,10 @@
-# 06 · Capacity advice (experiment)
+# 06 · Capacity advice
 
 *Nederlands: [06-capacity.nl.md](06-capacity.nl.md) · Deutsch: [06-capacity.de.md](06-capacity.de.md)*
 
 <p align="center"><img src="images/capacity.en.png" width="80%" alt="Capacity"></p>
 
-The picture is made with demo data: a 5 kWh battery in 2024, 10 kWh from 2025.
+The picture is made with invented data: a 9.5 kWh battery, six weeks measured.
 
 ## What the advice answers
 
@@ -34,29 +34,35 @@ Every night, once a calendar day is complete (00:00 to 24:00), Batterijplan writ
 
 ## In the chart
 
-- **Yellow (foreground):** what your battery could deliver.
-- **Purple (background):** what was needed each day.
-- **Green dashed line:** the average that was needed, as a rolling average. It starts with the first days and grows along up to 28 days.
+At the top you choose **Days**, **Weeks**, **Months**, **Quarters** or **Year**. Below the chart are the figures of the newest period.
+
+- **Orange line:** available, what your battery could deliver.
+- **Purple:** needed, what the expensive quarters asked for.
+- **Green dashed line:** ideal needed. With *Days* this is a rolling average: it starts with the first days and grows along up to 28 days.
+
+When the purple rises above the orange line, more was needed than your battery could give.
 
 ## How well does your battery fit?
 
-Below the chart there is one row per period: years (up to 5), quarters and the months of the running year, newest first. The trend comes first.
+Below the chart are the **Totals** of the periods shown:
 
-| Column | Meaning |
+| Box | Meaning |
 |---|---|
-| Your battery | The usable capacity in that period. Did you change it, then you see both, for example 5 → 10 kWh. |
-| Earned | What the plan earned on top of HBC alone with your battery. |
-| Possible | What it would have earned with the optimal capacity of that period. |
-| Used | Earned as a share of possible. |
-| Missed | Possible minus earned. *Fits* when nothing was missed. |
-| Optimum | The optimal capacity of that period. |
+| Needed per day, average | What the expensive quarters needed per day. |
+| Available now | Your usable capacity. Below it is *Ideal needed*, rounded up to whole kWh. |
+| Earned | What Batterijplan saved with your battery. Below it is *Possible*: with the optimal capacity of that period. |
+| Used | Earned divided by possible. |
 
-- Only real day amounts are added up. Nothing is extrapolated to a whole month or a whole year. A running period shows how many days are in it, for example 317/365 d.
-- The optimum is determined per period. A winter quarter and a summer quarter can therefore have a different optimum, and a whole year can *fit* while a winter quarter still missed something.
-- The trend (▲, ▼ or =) compares the share used with the period before.
-- A grey row has fewer than half of its days measured.
+Then there are four sentences: on how many days there was too little, on how many days a lot was left, the average and the highest day, and what you have now next to what is ideal.
 
-**Example (demo data).** In 2024 the battery was 5 kWh: 59 % used, € 311 missed, optimum 11 kWh. From 2025 the battery is 10 kWh: 96 % used and only € 34 missed. That is how you read from the table that the step from 5 to 10 kWh paid off.
+Below that there is a box per period, newest first. It shows what was needed next to what was available, whether it **fits** or is **too small**, and what it earned *of* what was possible.
+
+- Only real day amounts are added up. Nothing is extrapolated to a whole month or a whole year. A running period shows how many days are in it, for example 4/7 d.
+- What is ideally needed is determined per period. A winter quarter and a summer quarter can therefore turn out differently, and a whole year can *fit* while a winter quarter still missed something.
+- The sign in front (▲, ▼ or =) says whether your battery fitted better, less well or the same as the period before.
+- A grey box has fewer than half of its days measured.
+
+**Example (invented data).** In week 51 an average of 11.0 kWh per day was needed, and the battery has about 10. The box says *too small*: € 7.05 earned of € 8.10 possible. In week 50 it was 9.0 kWh, and that *fits*.
 
 ## What to keep in mind
 
@@ -65,9 +71,8 @@ Below the chart there is one row per period: years (up to 5), quarters and the m
 - **Charge power does not count.** The advice is only about kWh, not about how fast the battery can charge or discharge.
 - **Your HBC settings lead.** If you change the minimum price difference or the number of cheap and expensive hours in HBC, the advice uses them from the next day.
 
-## Keeping data and switching on or off
+## Keeping data
 
+- The capacity advice is a fixed part of Batterijplan and always measures. You do not have to turn anything on. The switch *Capacity experiment* is gone; what you had already measured is still there.
 - The day records are kept for **5 years**. They are part of the Home Assistant backup and stay in place on an update.
-- You switch the experiment on or off in **Settings → Expert → Capacity experiment**.
-  - **Off:** no new days are measured and the Capacity button disappears. Everything already measured is kept.
-  - **On again:** the days measured earlier are still there. Days you just missed are filled in as long as the usage data of those days is still available.
+- Days that were missed are filled in as long as the usage data of those days is still available.

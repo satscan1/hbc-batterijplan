@@ -1,10 +1,10 @@
-# 06 · Capaciteitsadvies (experiment)
+# 06 · Capaciteitsadvies
 
 *English: [06-capacity.md](06-capacity.md) · Deutsch: [06-capacity.de.md](06-capacity.de.md)*
 
 <p align="center"><img src="images/capacity.nl.png" width="80%" alt="Capaciteit"></p>
 
-Het plaatje is gemaakt met demogegevens: een batterij van 5 kWh in 2024, 10 kWh vanaf 2025.
+Het plaatje is gemaakt met verzonnen gegevens: een batterij van 9,5 kWh, zes weken gemeten.
 
 ## Waar het advies antwoord op geeft
 
@@ -34,29 +34,35 @@ Elke nacht, als een kalenderdag compleet is (00:00 tot 24:00), maakt Batterijpla
 
 ## In de grafiek
 
-- **Geel (voorgrond):** wat je batterij kon leveren.
-- **Paars (achtergrond):** wat er per dag nodig was.
-- **Groene stippellijn:** het gemiddelde dat nodig was, als lopend gemiddelde. Hij begint bij de eerste dagen en groeit mee tot 28 dagen.
+Bovenaan kies je **Dagen**, **Weken**, **Maanden**, **Kwartalen** of **Jaar**. Onder de grafiek staan de cijfers van de nieuwste periode.
+
+- **Oranje lijn:** beschikbaar, wat je batterij kon leveren.
+- **Paars:** nodig, wat de dure kwartieren vroegen.
+- **Groene stippellijn:** ideaal nodig. Bij *Dagen* is dat een lopend gemiddelde: het begint bij de eerste dagen en groeit mee tot 28 dagen.
+
+Komt het paars boven de oranje lijn uit, dan was er meer nodig dan je batterij kon geven.
 
 ## Hoe goed past je batterij?
 
-Onder de grafiek staat per periode één regel: jaren (tot 5), kwartalen en de maanden van het lopende jaar, de nieuwste bovenaan. De trend staat vooraan.
+Onder de grafiek staan de **Totalen** van de getoonde perioden:
 
-| Kolom | Betekenis |
+| Vak | Betekenis |
 |---|---|
-| Jouw batterij | De bruikbare capaciteit in die periode. Heb je hem veranderd, dan zie je beide, bijvoorbeeld 5 → 10 kWh. |
-| Opgebracht | Wat het plan met jouw batterij bovenop HBC alleen opbracht. |
-| Mogelijk | Wat het met de optimale capaciteit van die periode had opgebracht. |
-| Benut | Opgebracht als deel van mogelijk. |
-| Gemist | Mogelijk min opgebracht. *Past ruim* als er niets gemist is. |
-| Optimum | De optimale capaciteit van die periode. |
+| Nodig per dag, gemiddeld | Wat de dure kwartieren per dag nodig hadden. |
+| Nu beschikbaar | Je bruikbare capaciteit. Daaronder staat *Ideaal nodig*, naar boven afgerond op hele kWh. |
+| Opgebracht | Wat Batterijplan met jouw batterij bespaarde. Daaronder staat *Mogelijk*: met de optimale capaciteit van die periode. |
+| Benut | Opgebracht gedeeld door mogelijk. |
 
-- Alleen echte dagbedragen worden opgeteld. Er wordt niets doorgerekend naar een hele maand of een heel jaar. Bij een lopende periode staat hoeveel dagen erin zitten, bijvoorbeeld 317/365 dg.
-- Het optimum wordt per periode bepaald. Een winter- en een zomerkwartaal kunnen dus een ander optimum hebben, en een heel jaar kan *ruim passen* terwijl een winterkwartaal toch iets miste.
-- De trend (▲, ▼ of =) vergelijkt het benutte deel met de periode ervoor.
-- Een grijze regel heeft minder dan de helft van de dagen gemeten.
+Dan volgen vier zinnen: op hoeveel dagen er te weinig was, op hoeveel dagen er veel overbleef, het gemiddelde en de hoogste dag, en wat je nu hebt naast wat ideaal is.
 
-**Voorbeeld (demogegevens).** In 2024 was de batterij 5 kWh: 59 % benut, € 311 gemist, optimum 11 kWh. Vanaf 2025 is de batterij 10 kWh: 96 % benut en nog maar € 34 gemist. Zo lees je uit de tabel af dat de stap van 5 naar 10 kWh de moeite waard was.
+Daaronder staat per periode een vakje, de nieuwste vooraan. Het toont wat er nodig was naast wat beschikbaar was, of het **past** of **te klein** is, en wat het opbracht *van* wat mogelijk was.
+
+- Alleen echte dagbedragen worden opgeteld. Er wordt niets doorgerekend naar een hele maand of een heel jaar. Bij een lopende periode staat hoeveel dagen erin zitten, bijvoorbeeld 4/7 dg.
+- Wat ideaal nodig is, wordt per periode bepaald. Een winter- en een zomerkwartaal kunnen dus anders uitvallen, en een heel jaar kan *passen* terwijl een winterkwartaal toch iets miste.
+- Het teken vooraan (▲, ▼ of =) zegt of je batterij beter, minder goed of even goed paste dan de periode ervoor.
+- Een grijs vakje heeft minder dan de helft van de dagen gemeten.
+
+**Voorbeeld (verzonnen gegevens).** In week 51 was er gemiddeld 11,0 kWh per dag nodig, en de batterij heeft er ongeveer 10. Het vakje zegt *te klein*: € 7,05 opgebracht van € 8,10 mogelijk. In week 50 was 9,0 kWh nodig, en dat *past*.
 
 ## Waar je op moet letten
 
@@ -65,9 +71,8 @@ Onder de grafiek staat per periode één regel: jaren (tot 5), kwartalen en de m
 - **Laadvermogen telt niet mee.** Het advies gaat alleen over kWh, niet over hoe snel de batterij kan laden of ontladen.
 - **Je HBC-instellingen zijn leidend.** Verander je in HBC het minimale prijsverschil of het aantal goedkope en dure uren, dan rekent het advies vanaf de volgende dag daarmee.
 
-## Bewaren en aan- of uitzetten
+## Bewaren
 
+- Het capaciteitsadvies is een vast onderdeel van Batterijplan en meet altijd. Je hoeft niets aan te zetten. De schakelaar *Experiment capaciteit* is vervallen; wat je al gemeten had, staat er nog.
 - De regels per dag blijven **5 jaar** bewaard. Ze zitten in de back-up van Home Assistant en blijven staan bij een update.
-- Je zet het experiment aan of uit in **Instellingen → Expert → Experiment capaciteit**.
-  - **Uit:** er worden geen nieuwe dagen gemeten en de knop Capaciteit verdwijnt. Alles wat al gemeten is blijft bewaard.
-  - **Weer aan:** de eerder gemeten dagen staan er nog. Dagen die je net gemist hebt, worden aangevuld zolang de verbruiksgegevens van die dagen nog beschikbaar zijn.
+- Dagen die gemist zijn, worden aangevuld zolang de verbruiksgegevens van die dagen nog beschikbaar zijn.

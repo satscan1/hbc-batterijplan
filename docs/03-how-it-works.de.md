@@ -42,7 +42,7 @@ Eine Viertelstunde gilt als **teuer**, wenn HBC sie als teuer markiert, **oder**
 
 ## Die Regeln
 
-Jede Regel hat einen eigenen Schalter (im Dashboard unter *Einstellungen*, Reiter **Regeln**, und im Briefing). Alle vier sind standardmäßig an. Schaltest du eine Regel aus, tut der Plan in diesen Momenten das, was HBC allein tut.
+Jede Regel hat einen eigenen Schalter (im Dashboard unter *Einstellungen*, Kachel **Steuern und Regeln**, und im Briefing). Die vier Regeln unten sind standardmäßig an. Schaltest du eine Regel aus, tut der Plan in diesen Momenten das, was HBC allein tut. Die beiden anderen Regeln, *In jeder günstigen Viertelstunde laden* und *Verkaufsreserve automatisch*, sind standardmäßig aus; siehe [08 · Klüger rechnen](08-calculation.de.md).
 
 | Regel | Was sie tut, in einfachen Worten |
 |---|---|
@@ -60,11 +60,11 @@ Die fünf Buchstaben im Plan: **L** aus dem Netz laden, **O** entladen, **H** ha
 ## Die Kosten
 
 Batterijplan rechnet ohne Saldierung, also haben Bezug und Einspeisung jeweils ihren eigenen Preis:
-- **Bezug**: (Börsenpreis + Aufschlag) × (1 + MwSt.). Bei *all-in*-Preisen: der Preis, wie HBC ihn liefert.
-- **Einspeisung**: Börsenpreis + Aufschlag. Tagsüber (wenn Sonne da ist, oder zwischen den Stunden, die du einstellst) bekommt ein positiver Preis den Bonusprozentsatz obendrauf.
+- **Bezug**: (Börsenpreis + Einkaufsaufschlag + Energiesteuer) × (1 + MwSt.). Bei *all-in*-Preisen: der Preis, wie HBC ihn liefert.
+- **Einspeisung**: was zu deinem Vertrag gehört. Standardmäßig ist das der Börsenpreis plus ein Zuschlag. Tagsüber (wenn Sonne da ist, oder zwischen den Stunden, die du einstellst) bekommt ein positiver Preis den Bonusprozentsatz obendrauf. In Deutschland ist es ein fester Betrag. Bei *all-in*-Preisen zieht Batterijplan zuerst die MwSt., den Einkaufsaufschlag und die Energiesteuer ab; siehe [Einspeisung bei All-in-Preisen](07-contracts-and-flanders.de.md#einspeisung-bei-all-in-preisen).
 - Ladung, die am Ende des Plans noch in der Batterie ist, zählt zum niedrigsten Bezugspreis im Plan.
 
-Der Aufschlag, die MwSt., der Einspeise-Aufschlag und der Bonus sind Einstellungen, keine festen Zahlen. Ein Anbieter wie Zonneplan hat zum Beispiel einen *Opslag* im Bezugspreis und eine *Terugleververgoeding* für die Einspeisung; trage ein, was dein eigener Vertrag sagt. Siehe [01 · Installation](01-installation.de.md#experten-einstellungen).
+Wähle deinen Lieferanten in *Einstellungen*, Kachel **Vertrag und Preise**, dann trägt Batterijplan diese Beträge ein. Du kannst jeden Betrag selbst anpassen. MwSt. und Energiesteuer wechseln von selbst zum neuen Jahr. Siehe [07 · Vertrag und Preise](07-contracts-and-flanders.de.md#vertrag-und-preise).
 
 ## Was Batterijplan in HBC steuert
 
@@ -131,13 +131,13 @@ Er zählt nur, wenn **Live** an ist und HBC auf **Dynamic** steht. Sonst geht di
 
 ## Land
 
-In den Experten-Einstellungen wählst du ein Land: Niederlande (NL), Deutschland (DE) oder Belgien (Flandern, BE). Es ändert, wie Batterijplan das Einspeisen bewertet und ob es auf Lastspitzen achtet.
+Batterijplan liest das Land aus Home Assistant. Stimmt das nicht für deinen Vertrag, wähle selbst ein Land in *Vertrag und Preise*. Das Land bestimmt die MwSt., die Energiesteuer, die Liste der Lieferanten, die Nebenzeiten und wie Batterijplan das Einspeisen bewertet. Siehe [07 · Land](07-contracts-and-flanders.de.md#land).
 
-**Niederlande (NL).** Wie auf dieser Seite beschrieben. Einspeisen bringt den Börsenpreis plus deinen eigenen Aufschlag.
+**Niederlande (NL).** Wie auf dieser Seite beschrieben. Einspeisen bringt standardmäßig den Börsenpreis plus einen Zuschlag, oder das, was zu deinem Lieferanten gehört.
 
-**Deutschland (DE).** Einspeisen bringt die feste Einspeisevergütung aus den Experten-Einstellungen (Standard 0,077 EUR/kWh), nicht den Börsenpreis. Laden und später Einspeisen bringt also nichts extra. Deshalb speist Batterijplan keinen Batteriestrom ins Netz ein. Es nutzt die Ladung nur für dein eigenes Haus. Direktvermarktung und MiSpeL werden nicht unterstützt.
+**Deutschland (DE).** Einspeisen bringt die feste Einspeisevergütung aus *Vertrag und Preise* (Standard 0,077 EUR/kWh), nicht den Börsenpreis. Laden und später Einspeisen bringt also nichts extra. Deshalb speist Batterijplan keinen Batteriestrom ins Netz ein. Es nutzt die Ladung nur für dein eigenes Haus. Direktvermarktung und MiSpeL werden nicht unterstützt.
 
-**Belgien (BE, nur Flandern).** In Flandern zahlst du einen Kapazitätstarif: Dein höchster Viertelstunden-Netzbezug pro Monat zählt, gemittelt über 12 Monate, mindestens 2,5 kW. Batterijplan nutzt dafür die Importgrenze von HBC (HBC *Settings*, *peak shaving import limit*; die Entitäten sind `input_boolean.house_battery_control_has_power_limit_import` und `input_number.house_battery_control_power_limit_import`). Das Laden aus dem Netz bleibt zusammen mit dem erwarteten Hausverbrauch unter dieser Grenze, und der Plan hält Ladung zurück, damit HBC Spitzen glätten kann. Ist die Grenze in HBC ausgeschaltet? Dann tut Batterijplan nichts gegen Spitzen. Unter 2500 W warnt HBC vor wenig Regelspielraum. Wallonien und Brüssel werden nicht unterstützt.
+**Belgien (BE).** MwSt., Energiesteuer und Lieferanten sind die von Belgien. Für Flandern gibt es einen eigenen Schalter, *Flandern (Kapazitätstarif)*: Dort zahlst du einen Kapazitätstarif: Dein höchster Viertelstunden-Netzbezug pro Monat zählt, gemittelt über 12 Monate, mindestens 2,5 kW. Batterijplan nutzt dafür die Importgrenze von HBC (HBC *Settings*, *peak shaving import limit*; die Entitäten sind `input_boolean.house_battery_control_has_power_limit_import` und `input_number.house_battery_control_power_limit_import`). Das Laden aus dem Netz bleibt zusammen mit dem erwarteten Hausverbrauch unter dieser Grenze, und der Plan hält Ladung zurück, damit HBC Spitzen glätten kann. Ist die Grenze in HBC ausgeschaltet? Dann tut Batterijplan nichts gegen Spitzen. Unter 2500 W warnt HBC vor wenig Regelspielraum. Wallonien und Brüssel werden nicht unterstützt.
 
 ## Was es (noch) nicht tut
 
@@ -156,7 +156,7 @@ In den Experten-Einstellungen wählst du ein Land: Niederlande (NL), Deutschland
 ### Durchreichen und Solcast-Namen (rc5)
 
 - **Durchreichen.** Ist Live aus, steht HBC nicht auf Dynamic, ist die Regel *Laden* aus, gibt es keinen Plan oder sind Reserve und Maximum unbekannt, reicht der Sensor die echte Solarprognose 1:1 weiter. HBC verhält sich dann genau wie ohne Batterijplan. Die Quelle ist der Sensor, auf den HBC vorher zeigte (gemerkt, sobald der Zeiger nicht auf diesem Sensor steht), sonst Solcast *verbleibend heute*. Die Attribute `modus`, `reden` und `bron` zeigen, was passiert.
-- **Solcast-Namen.** In den Einstellungen gibt es zwei optionale Felder, *Solarprognose heute* und *morgen*. Ein ausgefülltes Feld gewinnt immer. Sonst sucht Batterijplan selbst: zuerst Solcast über die Plattform (sprachunabhängig), dann die bekannten Namen in der Reihenfolge Englisch, Niederländisch, Deutsch. Wird nichts gefunden, meldet der Bericht *nicht gefunden* mit dem Tipp, die Felder auszufüllen.
+- **Solcast-Namen.** In *Einstellungen*, Kachel *Zähler und Solar*, gibt es zwei optionale Felder, *Solarprognose heute* und *morgen*. Ein ausgefülltes Feld gewinnt immer. Sonst sucht Batterijplan selbst: zuerst Solcast über die Plattform (sprachunabhängig), dann die bekannten Namen in der Reihenfolge Englisch, Niederländisch, Deutsch. Wird nichts gefunden, meldet der Bericht *nicht gefunden* mit dem Tipp, die Felder auszufüllen.
 
 ### Empfehlung und automatisches Anpassen der HBC-Einstellungen (rc6)
 

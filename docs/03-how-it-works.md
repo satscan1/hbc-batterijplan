@@ -42,7 +42,7 @@ A quarter counts as **expensive** if HBC marks it expensive, **or** if its price
 
 ## The rules
 
-Every rule has its own switch (on the dashboard under *Settings*, tab **Rules**, and in the briefing). All four are on by default. If you switch a rule off, the plan does at those moments what HBC alone does.
+Every rule has its own switch (on the dashboard under *Settings*, tile **Control and rules**, and in the briefing). The four rules below are on by default. If you switch a rule off, the plan does at those moments what HBC alone does. The two other rules, *Charge in any cheap quarter* and *Sell reserve automatic*, are off by default; see [08 · Smarter calculation](08-calculation.md).
 
 | Rule | What it does, in plain words |
 |---|---|
@@ -60,11 +60,11 @@ The five letters in the plan: **L** charge from the grid, **O** discharge, **H**
 ## The costs
 
 Batterijplan counts without net metering, so purchase and feed-in each have their own price:
-- **Purchase**: (exchange price + mark-up) × (1 + VAT). With *all-in* prices, the price as HBC gives it.
-- **Feed-in**: exchange price + add-on. In the daytime (when there is sun, or between the hours you set) a positive price gets the bonus percentage on top.
+- **Purchase**: (exchange price + purchase fee + energy tax) × (1 + VAT). With *all-in* prices, the price as HBC gives it.
+- **Feed-in**: whatever belongs to your contract. By default that is the exchange price plus an add-on. In the daytime (when there is sun, or between the hours you set) a positive price gets the bonus percentage on top. In Germany it is a fixed amount. With *all-in* prices Batterijplan first takes off the VAT, the purchase fee and the energy tax; see [Feed-in with all-in prices](07-contracts-and-flanders.md#feed-in-with-all-in-prices).
 - Charge that is left in the battery at the end of the plan counts at the lowest purchase price in the plan.
 
-The mark-up (*opslag*), the VAT, the add-on and the bonus are settings, not fixed numbers. For example, a supplier like Zonneplan has a *storage* fee in its purchase price and a *terugleververgoeding* for feeding in; fill in what your own contract says. See [01 · Installation](01-installation.md#expert-settings).
+Choose your supplier in *Settings*, tile **Contract and prices**, and Batterijplan fills in these amounts. You can change every amount yourself. VAT and energy tax switch to the new year by themselves. See [07 · Contract and prices](07-contracts-and-flanders.md#contract-and-prices).
 
 ## What Batterijplan steers in HBC
 
@@ -131,13 +131,13 @@ It only counts when **Live** is on and HBC is on **Dynamic**. Otherwise the quar
 
 ## Country
 
-In the expert settings you choose a country: Netherlands (NL), Germany (DE) or Belgium (Flanders, BE). It changes how Batterijplan values feeding in and whether it looks at peaks.
+Batterijplan reads the country from Home Assistant. If that is not right for your contract, choose a country yourself in *Contract and prices*. The country decides the VAT, the energy tax, the list of suppliers, the off-peak hours and how Batterijplan values feeding in. See [07 · Country](07-contracts-and-flanders.md#country).
 
-**Netherlands (NL).** As described on this page. Feeding in earns the exchange price plus your own add-on.
+**Netherlands (NL).** As described on this page. By default feeding in earns the exchange price plus an add-on, or whatever belongs to your supplier.
 
-**Germany (DE).** Feeding in earns the fixed feed-in tariff from the expert settings (default 0.077 EUR/kWh), not the exchange price. So charging the battery and feeding in later earns nothing extra. For that reason Batterijplan does not feed battery power back to the grid. It only uses the charge for your own house. Direktvermarktung and MiSpeL are not supported.
+**Germany (DE).** Feeding in earns the fixed feed-in tariff from *Contract and prices* (default 0.077 EUR/kWh), not the exchange price. So charging the battery and feeding in later earns nothing extra. For that reason Batterijplan does not feed battery power back to the grid. It only uses the charge for your own house. Direktvermarktung and MiSpeL are not supported.
 
-**Belgium (BE, Flanders only).** In Flanders you pay a capacity tariff: your highest quarter-hour of grid use in a month counts, averaged over 12 months, with a minimum of 2.5 kW. Batterijplan uses the import limit of HBC for this (HBC *Settings*, *peak shaving import limit*; the entities are `input_boolean.house_battery_control_has_power_limit_import` and `input_number.house_battery_control_power_limit_import`). Grid charging, together with the expected house use, stays under that limit, and the plan keeps charge in the battery so HBC can flatten peaks. Is the limit in HBC switched off? Then Batterijplan does nothing with peaks. Below 2500 W HBC warns that there is little room to regulate. Wallonia and Brussels are not supported.
+**Belgium (BE).** VAT, energy tax and suppliers are those of Belgium. Flanders has its own switch, *Flanders (capacity tariff)*: there you pay a capacity tariff: your highest quarter-hour of grid use in a month counts, averaged over 12 months, with a minimum of 2.5 kW. Batterijplan uses the import limit of HBC for this (HBC *Settings*, *peak shaving import limit*; the entities are `input_boolean.house_battery_control_has_power_limit_import` and `input_number.house_battery_control_power_limit_import`). Grid charging, together with the expected house use, stays under that limit, and the plan keeps charge in the battery so HBC can flatten peaks. Is the limit in HBC switched off? Then Batterijplan does nothing with peaks. Below 2500 W HBC warns that there is little room to regulate. Wallonia and Brussels are not supported.
 
 ## What it does not do (yet)
 
@@ -156,7 +156,7 @@ In the expert settings you choose a country: Netherlands (NL), Germany (DE) or B
 ### Pass-through and Solcast names (rc5)
 
 - **Pass-through.** When Live is off, HBC is not on Dynamic, the rule *charge* is off, there is no plan, or reserve and maximum are unknown, the sensor passes the real solar forecast on 1:1, so HBC does exactly what it did without Batterijplan. The source is the sensor HBC pointed to before (remembered whenever the pointer is not this sensor), otherwise Solcast *remaining today*. The attributes `modus`, `reden` and `bron` show what happens.
-- **Solcast names.** Settings has two optional fields, *Solar forecast today* and *tomorrow*. A filled field always wins. Otherwise Batterijplan looks itself: first Solcast by platform (language-independent), then the known names in the order English, Dutch, German. If nothing is found, the report says *not found* with the tip to fill the fields.
+- **Solcast names.** *Settings*, tile *Meter and solar*, has two optional fields, *Solar forecast today* and *tomorrow*. A filled field always wins. Otherwise Batterijplan looks itself: first Solcast by platform (language-independent), then the known names in the order English, Dutch, German. If nothing is found, the report says *not found* with the tip to fill the fields.
 
 ### Advice and auto-adjust for the HBC settings (rc6)
 

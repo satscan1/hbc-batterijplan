@@ -13,7 +13,7 @@ De sensor `sensor.batterijplan` is *onbekend* zolang er geen plan is. Een plan h
 
 | Controle | Wat te doen |
 |---|---|
-| De bruikbare capaciteit is ingevuld. | Vul hem in (*Instellingen → Basis*, of *Configureren* bij de integratie). Bij 0 is er geen plan. |
+| De bruikbare capaciteit is ingevuld. | Vul hem in (*Instellingen → Batterijen en HBC*, of *Configureren* bij de integratie). Bij 0 is er geen plan. |
 | HBC heeft prijzen met labels. | Controleer of HBC op Dynamic staat en of de prijzen binnenkomen (`sensor.hbc_energy_prices_data`). |
 | Batterijplan kan de lading van **alle** batterijen lezen. | Controleer in HBC het aantal batterijen (`input_number.house_battery_count`) en of het laadpercentage van elke batterij beschikbaar is. Eén batterij zonder waarde is genoeg voor een leeg plan. |
 | De sensoren zijn gekozen en melden een waarde. | Open de knop *Sensoren*. Een sensor die *niet beschikbaar* of *onbekend* is, geeft geen huisverbruik en niets om van te leren. |
@@ -41,7 +41,7 @@ Verwijder de `_2`-entiteiten niet met de hand voordat dat gebeurd is.
 | *Live*, de regels en de velden in *Instellingen* tonen *Niet beschikbaar* | De integratie is niet gestart. Kijk in *Instellingen → Systeem → Logboeken* naar "batterijplan" en herstart Home Assistant. |
 | De kaarten staan in de verkeerde taal | De kaarten volgen de taal van je **profiel** in Home Assistant (je naam linksonder → Taal). In je eigen dashboard kun je op een kaart `taal: nl`, `en` of `de` zetten. |
 | De grafiek toont geen doorgetrokken lijn (gemeten lading) | Je recorder bewaart `sensor.batterijplan_lading` niet. Zet hem op je include-lijst en herstart. Zie [01 · Installatie](01-installation.nl.md#recorder-alleen-als-je-een-include-lijst-gebruikt). |
-| De bedragen in het plan zijn veel te hoog | Geeft HBC all-in prijzen? Zet *Prijzen van HBC* op *all-in*, anders telt Batterijplan de opslag en btw dubbel op. |
+| De bedragen in het plan zijn veel te hoog | Geeft HBC all-in prijzen? Zet *Wat de prijs bevat* op *All-in* (*Instellingen → Contract en prijzen*), anders telt Batterijplan de belasting, de inkoopvergoeding en de btw dubbel op. |
 
 ## Zon en verbruik
 
@@ -58,6 +58,6 @@ Verwijder de `_2`-entiteiten niet met de hand voordat dat gebeurd is.
 |---|---|
 | **HBC staat niet op Dynamic** | Batterijplan stuurt dan niets en de teller telt niets op. De statuskaart toont de strategie van HBC. Zet HBC terug op **Dynamic**: het plan rekent direct opnieuw en stuurt weer bij. Stond *Live* aan? Dan worden je eigen standen teruggezet zodra HBC Dynamic verlaat. |
 | Live staat aan, maar de batterij doet niet wat het plan zegt | Staat HBC op **Full control** en **Dynamic**? Kijk in het logboek onder "Batterijplan": elke wijziging staat er. HBC leest zijn standen per kwartier, dus een wijziging werkt pas vanaf het volgende kwartier. |
-| Er wordt niets gestuurd | Misschien staat een regel uit (*Instellingen → Regels*), of het plan heeft de komende kwartieren niets beters dan HBC. Dat is normaal. |
+| Er wordt niets gestuurd | Misschien staat een regel uit (*Instellingen → Sturen en regels*), of het plan heeft de komende kwartieren niets beters dan HBC. Dat is normaal. |
 | Na Live uit staat HBC anders dan eerst | Batterijplan zet de standen terug die hij onthield toen je *Live* aanzette. Heb je ze daarna zelf veranderd terwijl *Live* aan stond, zet ze dan zelf terug. |
 | De teller beweegt niet | Hij telt alleen met *Live* aan **en** HBC op Dynamic. Anders telt het als *schaduw*. |

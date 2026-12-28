@@ -44,7 +44,7 @@ Der Plan hält immer eine Reserve in der Batterie, die er nicht einplant. Frühe
 - **Mit besseren Vorhersagen** sinkt sie bis auf mindestens 3 %. Dabei zählt nur die schwächere der beiden Vorhersagen: der Verbrauch (die Zuverlässigkeit, die du schon im Dashboard siehst) und die Sonne (die Vorhersage vom Morgen gegen die gemessene Sonne, über die letzten 14 Tage, ab 3 Tagen).
 - **Deine eigene Sicherheitsmarge ist die Untergrenze**, die Kapazität die Obergrenze.
 
-Für die Sonnenmessung ist der Sensor für die Solarleistung nötig (*Einstellungen*, *Sensoren*). Ohne ihn zählt nur die Verbrauchsvorhersage.
+Für die Sonnenmessung ist der Sensor für die Solarleistung nötig (*Einstellungen*, Kachel *Zähler und Solar*, oder der Knopf *Sensoren*). Ohne ihn zählt nur die Verbrauchsvorhersage.
 
 Du siehst es in `reserve_plan` (`kwh`, `eigen`, `geleerd`, `betrouwbaar`) und `zon_betrouwbaar` (`pct`, `dagen`, `afwijking_kwh`) von `sensor.batterijplan`.
 
@@ -72,7 +72,7 @@ HBC lädt bei *Dynamic* nur in den Viertelstunden aus dem Netz, die HBC selbst g
 - **Nur aus Dynamic.** Steht HBC auf etwas anderem, das du gewählt hast (Timed, Full stop, Self-consumption …), übernimmt Batterijplan nicht. Wählst du während eines solchen Blocks selbst eine andere Strategie, bleibt diese.
 - **Live aus** stellt HBC sofort zurück auf Dynamic.
 
-Die Regel ist standardmäßig **aus**, weil sie die Hauptstrategie von HBC wechselt. Du findest sie unter *Einstellungen*, *Regeln*.
+Die Regel ist standardmäßig **aus**, weil sie die Hauptstrategie von HBC wechselt. Du findest sie unter *Einstellungen*, *Steuern und Regeln*.
 
 ## Verkaufsreserve automatisch (Regel)
 
@@ -99,7 +99,7 @@ Die gewählte Reserve steht auf der Statuskarte (Zeile *Verkaufsreserve*) und be
 - `eigen`: dein gespeicherter eigener Wert;
 - `plan_kwh`: der Hausverbrauch bis zur nächsten günstigen Viertelstunde, ohne die Reserve.
 
-Die Regel ist standardmäßig **aus**. Du findest sie unter *Einstellungen*, *Regeln*.
+Die Regel ist standardmäßig **aus**. Du findest sie unter *Einstellungen*, *Steuern und Regeln*.
 
 ## Namen für eigene Karten und HBC+
 

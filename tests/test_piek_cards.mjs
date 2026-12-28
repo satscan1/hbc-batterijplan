@@ -61,10 +61,12 @@ assert.ok(/€ 96 per jaar/.test(h) && /ongeveer € 167/.test(h), 'yearly savin
 assert.ok(!h.includes('voorkomen') && !h.includes('Voorkomen'), 'old "voorkomen" text is gone');
 assert.ok(!h.includes('undefined') && !h.includes('NaN'), 'no undefined / NaN: ' + h.match(/.{20}(undefined|NaN).{20}/));
 
+assert.ok(!/\{\w+\}/.test(h.replace(/<style>[\s\S]*?<\/style>/g, '')), 'every {word} is filled in: ' + (h.match(/.{30}\{\w+\}.{10}/) || [''])[0]);
+
 // languages
 for (const l of ['en', 'de']) {
   const x = render('batterijplan-piek', { 'sensor.batterijplan_piek_maand': piek }, l);
-  assert.ok(!x.includes('undefined') && !x.includes('NaN'), l);
+  assert.ok(!x.includes('undefined') && !x.includes('NaN') && !/\{\w+\}/.test(x.replace(/<style>[\s\S]*?<\/style>/g, '')), l);
 }
 assert.ok(/with battery 3\.0 kW; without battery 4\.5 kW/.test(render('batterijplan-piek', { 'sensor.batterijplan_piek_maand': piek }, 'en')));
 assert.ok(render('batterijplan-piek', { 'sensor.batterijplan_piek_maand': piek }, 'de').includes('Zielgrenze'));

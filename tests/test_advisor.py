@@ -164,16 +164,17 @@ def test_normal_plan_unchanged_by_replay_options():
 
 # ---- apply, remember, restore ----------------------------------------------------------------
 SPECS = {"cheapest": (0.0, 8.0, 0.25), "expensive": (0.0, 23.0, 0.25), "solar": (0.0, 500.0, 1.0)}
-THR = {"cheapest": 1.0, "expensive": 1.0, "solar": 0.5}
+THR = {"cheapest": 1.0, "expensive": 1.0, "solar": 1.0}
 
 
 def test_changes_only_when_difference_is_big_enough():
     cur = {"cheapest": 8.0, "expensive": 8.0, "solar": 8.0}
     assert advisor.changes({"cheapest": 8.75, "expensive": 7.5, "solar": 8.0}, cur, SPECS, THR) == {}  # < 1 h, < 1 h, equal
-    assert advisor.changes({"cheapest": 7.0, "expensive": 10.0, "solar": 8.5}, cur, SPECS, THR) == {"cheapest": 7.0, "expensive": 10.0}
-    # solar: 0.5 kWh counts, but the helper step is 1 -> snapped value must differ from the current one
+    assert advisor.changes({"cheapest": 7.0, "expensive": 10.0, "solar": 8.5}, cur, SPECS, THR) == {"cheapest": 7.0, "expensive": 10.0}  # solar < 1 kWh
+    # solar: 1 kWh counts (HBC's field takes whole kWh); the snapped value is always whole
     assert advisor.changes({"solar": 9.0}, cur, SPECS, THR) == {"solar": 9.0}
-    assert advisor.changes({"solar": 8.5}, cur, SPECS, THR) in ({}, {"solar": 8.0}, {"solar": 9.0})  # 8.5 snaps to 8 or 9, never 8.5
+    assert advisor.changes({"solar": 7.0}, cur, SPECS, THR) == {"solar": 7.0}
+    assert advisor.changes({"solar": 8.5}, cur, SPECS, THR) == {}
     assert all(float(v).is_integer() for v in advisor.changes({"solar": 8.5}, {"solar": 6.0}, SPECS, THR).values())
     assert advisor.changes({"cheapest": 12.0}, cur, SPECS, THR) == {}  # clamped to the helper maximum 8 = current
     assert advisor.changes({"cheapest": None, "expensive": None, "solar": None}, cur, SPECS, THR) == {}
@@ -222,9 +223,19 @@ def test_solar_advice_needs_seven_days():
     days = {_day(k).isoformat(): [10.0 * 96, 96] for k in range(1, 7)}
     assert advisor.solar_advice(days, TODAY) is None
     days[_day(7).isoformat()] = [12.0 * 96, 96]
-    assert advisor.solar_advice(days, TODAY) == 10.5  # mean 10.286 -> 10.5
+    assert advisor.solar_advice(days, TODAY) == 10.0  # mean 10.286 -> whole kWh
     days[TODAY.isoformat()] = [999.0 * 5, 5]  # today is not counted
-    assert advisor.solar_advice(days, TODAY) == 10.5
+    assert advisor.solar_advice(days, TODAY) == 10.0
+
+
+def test_solar_advice_whole_kwh_half_up():
+    def adv(mean):
+        days = {_day(k).isoformat(): [mean * 96, 96] for k in range(1, 8)}
+        return advisor.solar_advice(days, TODAY)
+    assert adv(6.4) == 6.0 and adv(6.6) == 7.0
+    assert adv(6.5) == 7.0 and adv(10.5) == 11.0 and adv(11.5) == 12.0  # half goes up (round() would give 6 / 10)
+    assert adv(0.4) == 0.0
+    assert all(float(adv(m)).is_integer() for m in (3.2, 7.5, 12.49, 12.51))
 
 
 if __name__ == "__main__":

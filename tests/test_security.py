@@ -73,9 +73,9 @@ def test_manifest_and_hacs():
 
 
 def test_frontend_has_no_unsafe_sinks():
-    for f in ("batterijplan-cards.js", "batterijplan-plan-card.js"):
+    for f in ("batterijplan-cards.js", "batterijplan-plan-card.js", "batterijplan-instellingen-card.js"):
         s = open(os.path.join(CC, "frontend", f), encoding="utf-8").read()
-        for bad in ("eval(", "new Function", "insertAdjacentHTML", "unsafeHTML", "outerHTML ="):
+        for bad in ("eval(", "new Function", "insertAdjacentHTML", "unsafeHTML", "outerHTML = "):
             assert bad not in s, f"{f}: {bad}"
     plan = open(os.path.join(CC, "frontend", "batterijplan-plan-card.js"), encoding="utf-8").read()
     assert "this._c.titel ||" not in plan.replace("bpEsc(this._c.titel ||", ""), "titel from the card config must go through bpEsc"

@@ -208,7 +208,8 @@ def test_country_defaults_are_nl():
 
 
 def test_nl_plan_unchanged_fixed_day():
-    """Same plan as before the country change (golden file made with the pre-change plan.py)."""
+    """Same plan as before the country change (golden file made with the pre-change plan.py; the dp cases that changed by
+    "no wear on discharge HBC does too" were made again on 28-12-2026)."""
     import json
     import random
 

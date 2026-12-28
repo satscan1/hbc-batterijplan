@@ -274,7 +274,7 @@ def test_contract_two_steps_and_migration():
     assert ic("vast", "enkel") == "vast" and ic("vast", "dubbel") == "dag_nacht" and ic("vast", None) == "vast"
     assert ic("dag_nacht", "enkel") == "dag_nacht"  # value of the first dev build, before it is migrated
     assert ic("", None) == "dynamisch" and ic(None, None) == "dynamisch"
-    assert mc("dag_nacht") == {"contract_soort": "vast", "tarief": "dubbel"}  # ends up on Fixed + dual rate
+    assert mc("dag_nacht") == {"contract_soort": "vast", "tarief": "dubbel"}  # such a user ends up on Fixed + dual rate
     assert ic(mc("dag_nacht")["contract_soort"], mc("dag_nacht")["tarief"]) == "dag_nacht"  # same internal logic as before
     assert mc("vast") is None and mc("dynamisch") is None and mc(None) is None
     assert const.CONTRACTS == ["vast", "dynamisch"] and const.TARIFFS == ["enkel", "dubbel"]
@@ -427,9 +427,9 @@ def test_is_dal_nl_working_day_weekend_holiday():
     assert dal(2026, 4, 6, 14) and dal(2026, 4, 27, 10) and dal(2026, 12, 25, 12)  # 2nd Easter day, King's Day (Monday), Christmas (Friday)
     assert not dal(2026, 11, 21, 12, weekend=False) and dal(2026, 11, 21, 2, weekend=False)  # weekend rule off: only the night
     assert dal(2026, 11, 16, 21, f=21, t=7)  # Enexis: night from 21:00
-    assert not daluren.is_dal(datetime(2026, 11, 21, 12, tzinfo=AMS), "be", 22, 7, False)  # Belgium: no weekend rule by default
+    assert not daluren.is_dal(datetime(2026, 11, 21, 12, tzinfo=AMS), "be", 22, 7, False)  # Belgium, weekend switched off
     assert daluren.default_night("nl") == (23, 7) and daluren.default_night("be") == (22, 7)
-    assert daluren.default_weekend("nl") is True and daluren.default_weekend("be") is False
+    assert daluren.default_weekend("nl") is True and daluren.default_weekend("be") is True  # klus 2: new Belgian installs
 
 
 if __name__ == "__main__":

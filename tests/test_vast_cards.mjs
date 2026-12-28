@@ -48,6 +48,10 @@ assert.ok(!/\d[.,]\d{5}/.test(t), 'no five-decimal amounts on the dashboard: ' +
 // this node build has English ICU only (nl falls back to en-US, '11:00 PM'); a browser gives '23:00'. Accept both.
 assert.ok(/Laden van het net vanaf (\S+ )?\d\d:\d\d( [AP]M)? \(daltarief € 0[.,]22\)\./.test(t), 'when charging starts: ' + t.slice(0, 200));
 assert.ok(t.includes('Weekend en feestdagen de hele dag dal.') && /Terugleveren levert € 0[.,]12 per kWh/.test(t));
+for (const [o, zin] of [[{ feestdagen: false }, 'Weekend de hele dag dal.'], [{ weekend: false, feestdagen: true }, 'Feestdagen de hele dag dal.']]) {
+  const x = plain(plancard('briefing', plan('dag_nacht', vast(o))));
+  assert.ok(x.includes(zin) && !x.includes('Weekend en feestdagen de hele dag dal'), zin + ': ' + x);
+}
 assert.ok(!t.includes('Nog geen berekening') && !t.includes('Kale prijs'));
 assert.ok(t.includes('Alleen bij dynamisch contract') && h.includes('opacity:.45'), 'the four rules are greyed out with a reason');
 assert.ok(/Self-consumption \(normaaltarief\)/.test(t) && /6[.,]1 kWh/.test(t));
@@ -164,9 +168,9 @@ const sw = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { sta
   const blok = (h) => { const t = plain(h); return t.slice(t.indexOf('REGELS'), t.search(/WAT DE BATTERIJ DOET|WAAR BATTERIJPLAN BIJSTUURT/)); };
   const dynS = { state: '0.5', last_updated: 'x', attributes: { contract: 'dynamisch', vast: null, punten: dynPts, lading: 5, kosten_hbc: 3, kosten_plan: 2.5 } };
   // Fixed + dual rate, Flanders off: night charging and weekend rule shown, Flanders not
-  let b = blok(plancard('briefing', plan('dag_nacht', vast()), 'nl', 'NL', sw({ 'switch.batterijplan_dal_weekend': 'on', 'switch.batterijplan_vlaanderen': 'off' })));
-  assert.ok(/Nachtladen \(daltarief\) aan/.test(b) && /Weekend en feestdagen als dal aan/.test(b) && !b.includes('Vlaanderen'), b);
-  assert.ok(/Weekend en feestdagen als dal uit/.test(blok(plancard('briefing', plan('dag_nacht', vast()), 'nl', 'NL', sw({ 'switch.batterijplan_dal_weekend': 'off' })))), 'weekend rule off is shown as off with a dual rate');
+  let b = blok(plancard('briefing', plan('dag_nacht', vast()), 'nl', 'NL', sw({ 'switch.batterijplan_dal_weekend': 'on', 'switch.batterijplan_dal_feestdagen': 'on', 'switch.batterijplan_vlaanderen': 'off' })));
+  assert.ok(/Nachtladen \(daltarief\) aan/.test(b) && /Weekend als dal aan/.test(b) && /Feestdagen als dal aan/.test(b) && !b.includes('Vlaanderen'), b);
+  assert.ok(/Weekend als dal uit/.test(blok(plancard('briefing', plan('dag_nacht', vast()), 'nl', 'NL', sw({ 'switch.batterijplan_dal_weekend': 'off' })))), 'weekend rule off is shown as off with a dual rate');
   assert.ok(/Extra laden van het net aan/.test(b) && b.includes('Alleen bij dynamisch contract'), 'the four old rules stay, greyed with the reason');
   assert.ok(!/\d/.test(b), 'no numbers or prices in the RULES block: ' + b);
   // Fixed + single rate, Flanders on: only Flanders
@@ -178,9 +182,9 @@ const sw = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { sta
   b = blok(plancard('briefing', dynS, 'nl', 'NL', sw({ 'switch.batterijplan_vlaanderen': 'off' })));
   assert.ok(/Terugleveren aan/.test(b) && !b.includes('Vlaanderen') && !b.includes('Nachtladen'), 'Dynamic without Flanders: exactly the old block: ' + b);
   const en = plain(plancard('briefing', plan('dag_nacht', vast()), 'en', 'NL', sw({ 'switch.batterijplan_vlaanderen': 'on' })));
-  assert.ok(/Night charging \(off-peak rate\) on/.test(en) && /Weekend and public holidays off-peak/.test(en) && /Flanders \(capacity tariff\) on/.test(en), en.slice(en.indexOf('RULES'), en.indexOf('RULES') + 300));
+  assert.ok(/Night charging \(off-peak rate\) on/.test(en) && /Weekend off-peak/.test(en) && /Public holidays off-peak/.test(en) && /Flanders \(capacity tariff\) on/.test(en), en.slice(en.indexOf('RULES'), en.indexOf('RULES') + 300));
   const de = plain(plancard('briefing', plan('dag_nacht', vast()), 'de', 'NL', sw({ 'switch.batterijplan_vlaanderen': 'on' })));
-  assert.ok(/Nachtladen \(Nebenzeittarif\) an/.test(de) && /Wochenende und Feiertage als Nebenzeit/.test(de) && /Flandern \(Kapazitätstarif\) an/.test(de), de.slice(de.indexOf('REGELN'), de.indexOf('REGELN') + 300));
+  assert.ok(/Nachtladen \(Nebenzeittarif\) an/.test(de) && /Wochenende als Nebenzeit.*Feiertage als Nebenzeit/.test(de) && /Flandern \(Kapazitätstarif\) an/.test(de), de.slice(de.indexOf('REGELN'), de.indexOf('REGELN') + 300));
 }
 // the bug: no deviation percentage when the expected level is unknown or 0
 h = plancard('samen', { state: '0', last_updated: 'x', attributes: { contract: 'dynamisch', vast: null, punten: [], lading: null, kosten_hbc: null, kosten_plan: null } });
@@ -206,7 +210,7 @@ function status(sens, strat, lang = 'nl', country = 'NL') {
 t = plain(status(plan('dag_nacht', vast()), 'Self-consumption'));
 assert.ok(/Self-consumption \(normaaltarief\)/.test(t) && !t.includes('plan wacht tot Dynamic') && /Prijs nu/.test(t) && /€ 0[.,]25/.test(t) && !t.includes('Komend kwartier') && !t.includes('Advies huisverbruik'), t.slice(0, 500));
 assert.ok(/Charge \(daltarief\)/.test(plain(status(plan('dag_nacht', vast({ dal_nu: true, strategie: 'Charge', prijs_nu: 0.21971 })), 'Charge'))));
-assert.ok(/Self-consumption/.test(plain(status(plan('vast', vast({ tarief: 'enkel', prijs_nu: 0.23404 })), 'Self-consumption'))) && !/Self-consumption \(/.test(plain(status(plan('vast', vast({ tarief: 'enkel', prijs_nu: 0.23404 })), 'Self-consumption'))));
+assert.ok(/Self-consumption/.test(plain(status(plan('vast', vast({ tarief: 'enkel', prijs_nu: 0.23404 })), 'Self-consumption'))) && !/Self-consumption \((?!i\))/.test(plain(status(plan('vast', vast({ tarief: 'enkel', prijs_nu: 0.23404 })), 'Self-consumption'))));
 t = plain(status({ state: '0', last_updated: 'x', attributes: { contract: 'dynamisch', vast: null, punten: [], versie: '2.0.0-dev1' } }, 'Self-consumption'));
 assert.ok(t.includes('plan wacht tot Dynamic') && t.includes('Komend kwartier'), 'Dynamic status unchanged');
 assert.ok(plain(status(plan('dag_nacht', vast()), 'Self-consumption', 'en')).includes('Self-consumption (normal rate)'));

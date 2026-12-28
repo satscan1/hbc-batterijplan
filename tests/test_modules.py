@@ -80,6 +80,24 @@ def test_solar_for_hbc_passthrough_each_case():
     assert steering.solar_for_hbc(**{**ON, "live": False, "source_value": None})["value"] is None
 
 
+def test_solar_names_in_every_mode():
+    """laaddoel_kwh / zon_voor_huis (and old doel / reserve) are always there: None while not steering or unknown (2.0.0)."""
+    assert steering.solar_names(None, 3.0) == {"laaddoel_kwh": None, "zon_voor_huis": 3.0, "doel": None, "reserve": 3.0}
+    assert steering.solar_names(4.004, -1.0) == {"laaddoel_kwh": 4.0, "zon_voor_huis": None, "doel": 4.0, "reserve": None}
+    assert steering.solar_names(None, None)["zon_voor_huis"] is None
+    tgt = steering.charge_target(PLAN, 1.0)
+    assert steering.solar_names(tgt["doel"], 8.0)["laaddoel_kwh"] == 4.0
+
+
+def test_solcast_later_days():
+    """Solcast day 3 .. 7 by translation key or unique id, in day order; other sensors ignored."""
+    ents = [("sensor.d5", "total_kwh_forecast_d5", "total_kwh_forecast_d5"), ("sensor.vandaag", "total_kwh_forecast_today", "x"),
+            ("sensor.d3", None, "site_total_kwh_forecast_d3"), ("sensor.d4", "total_kwh_forecast_d4", "u4"),
+            ("sensor.d3b", "total_kwh_forecast_d3", "u3b"), ("sensor.piek", "peak_w_tomorrow", "peak_w_tomorrow")]
+    assert solcast.later_days(ents) == ["sensor.d3", "sensor.d4", "sensor.d5"]
+    assert solcast.later_days([]) == []
+
+
 def test_solcast_resolve():
     exists = lambda e: e in have  # noqa: E731
     have = {"sensor.solcast_pv_forecast_prognose_heute", "sensor.solcast_pv_forecast_voorspelling_morgen",

@@ -8,6 +8,75 @@
 // Served by the integration under /batterijplan_frontend/.
 (() => {
   if (customElements.get("batterijplan-status")) return;
+  // The dark blue of the house style (bron: Batterijplan Pro 1.2.2, overgenomen 27-12-2026): only with a dark theme, and not when the switch Follow the colours of Home Assistant is on.
+  // Every colour in the cards is written as var(--hbp-..., the colour of Home Assistant), so without these variables everything looks as before. They are names of our own.
+  (() => {
+    const BLAUW = { '--hbp-bord': '#111827', '--hbp-kaart': '#1f2937', '--hbp-vlak': '#2b3442', '--hbp-tekst': '#e5e7eb', '--hbp-gedempt': '#9ca3af', '--hbp-lijn': 'rgba(148,163,184,.25)', '--hbp-accent': '#03a9f4', '--hbp-rood': '#f87171', '--hbp-knop': '#0e7490', '--hbp-cyaan': '#22d3ee', '--hbp-vaag': '.62' };
+    const blauw = (h) => !!(h && h.themes && h.themes.darkMode === true && ((h.states || {})['switch.batterijplan_volg_ha_kleuren'] || {}).state !== 'on');
+    // Blue from the first picture (bron: EV-Control Pro 5.2.1 klus 23, hesc-v4-basis.js, overgenomen 27-12-2026): the loading screen and the board get the colour the moment they are put on
+    // the page (a MutationObserver runs before the browser draws), not at the next look. Only on the board of Batterijplan itself (its address is /batterijplan).
+    // LAAD: only the background names, on ha-panel-lovelace (its loading screen and every board built in it again inherit them) and on a loading screen Home Assistant shows before that panel is there.
+    const LAAD = { '--primary-background-color': BLAUW['--hbp-bord'], '--lovelace-background': BLAUW['--hbp-bord'], 'background': BLAUW['--hbp-bord'] };
+    const BORD = { '--lovelace-background': BLAUW['--hbp-bord'], 'background': BLAUW['--hbp-bord'] };
+    const ONTHOUD = 'batterijplan-blauw', gehoord = typeof WeakSet === 'function' ? new WeakSet() : null; let gekleurd = [], gehaakt = false;
+    const in1 = (el, q) => (el && el.shadowRoot && el.shadowRoot.querySelector(q)) || null;
+    const zetNamen = (st, lijst, aan) => Object.keys(lijst).forEach((k) => { if (aan) { if (st.getPropertyValue(k) !== lijst[k]) st.setProperty(k, lijst[k]); } else if (st.getPropertyValue(k)) st.removeProperty(k); });
+    // what was true the last time, per browser: our dark blue was on
+    const onthouden = () => { try { return window.localStorage.getItem(ONTHOUD) === '1'; } catch (e) { return false; } };
+    const onthoud = (aan) => { try { const t = aan ? '1' : '0'; if (window.localStorage.getItem(ONTHOUD) !== t) window.localStorage.setItem(ONTHOUD, t); } catch (e) { /* no storage */ } };
+    const donkerVerwacht = () => {  // what Home Assistant will choose, before it has said so
+      try { const t = JSON.parse(window.localStorage.getItem('selectedTheme')); if (t && typeof t.dark === 'boolean') return t.dark; } catch (e) { /* none chosen */ }
+      return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    };
+    const zeker = (h) => !!(h && h.themes && (h.themes.darkMode === false || (h.themes.darkMode === true && h.states)));
+    const hoor = (el) => {  // listen for what is put inside this element of Home Assistant
+      const r = el && el.shadowRoot; if (!r || !gehoord || !window.MutationObserver || gehoord.has(r)) return false;
+      gehoord.add(r); new window.MutationObserver(nuKleuren).observe(r, { childList: true, subtree: true }); return true;
+    };
+    // the parts to colour: [element, names]. Nothing of another dashboard or page is ever in the list.
+    const delen = (ha) => {
+      const uit = [], main = in1(ha, 'home-assistant-main'), adres = String(window.location.pathname).split('/')[1] || '';
+      hoor(ha); if (hoor(main)) gehaakt = true;
+      const scherm = in1(main, 'partial-panel-resolver > hass-loading-screen'); if (scherm && adres === 'batterijplan') uit.push([scherm, LAAD]);
+      const paneel = in1(main, 'ha-panel-lovelace'); if (!paneel) return uit;
+      hoor(paneel);
+      if (((paneel.panel && paneel.panel.url_path) || adres) !== 'batterijplan') return uit;
+      const root = in1(paneel, 'hui-root'); hoor(root); uit.push([paneel, LAAD]);
+      const bord = in1(root, 'hui-view-container,#view'); if (bord) uit.push([bord, BORD]);
+      return uit;
+    };
+    const kleur = (h) => {
+      if (typeof document === 'undefined') return;
+      const b = zeker(h) ? blauw(h) : onthouden() && donkerVerwacht(); if (zeker(h)) onthoud(b);
+      const ha = document.querySelector('home-assistant'), alle = ha ? delen(ha) : [], nu = b ? alle : [];
+      gekleurd.forEach((x) => { if (!nu.some((y) => y[0] === x[0])) zetNamen(x[0].style, x[1], false); });
+      nu.forEach((y) => zetNamen(y[0].style, y[1], true)); gekleurd = nu;
+      if (h && h.themes) zetNamen(document.documentElement.style, BLAUW, b);
+    };
+    function nuKleuren() { const ha = document.querySelector('home-assistant'); if (ha) kleur(ha.hass); }
+    window.BatterijplanKleur = { zet: kleur, blauw: blauw, kleuren: BLAUW };  // the settings use zet, so the switch works at once
+    let inKijk = false;  // a test screen may run a picture at once: never call ourselves from inside
+    const kijk = () => {
+      if (inKijk) { setTimeout(kijk, 100); return; }
+      const ha = typeof document !== 'undefined' && document.querySelector && document.querySelector('home-assistant');
+      if (!ha) return;
+      kleur(ha.hass);
+      // until the screen of Home Assistant can be listened to: on our own address every picture, elsewhere ten times a second. After that once a second, as a safety net
+      if (!gehaakt && window.requestAnimationFrame && /^\/batterijplan(\/|$)/.test(window.location.pathname)) { inKijk = true; window.requestAnimationFrame(kijk); inKijk = false; } else setTimeout(kijk, gehaakt && ha.hass && ha.hass.themes ? 1000 : 100);
+    };
+    if (window.addEventListener) { window.addEventListener('location-changed', nuKleuren); window.addEventListener('popstate', nuKleuren); }
+    kijk();
+  })();
+})();
+// Home Assistant swaps the browser's list of elements for its own while it starts. A card that was put in the list before that is lost: "Configuration error". So wait until Home Assistant itself is there (at most 20 s).
+// bron: EV-Control Pro, hesc-cards.js (the whole file waits) and hesc-v4-tegelkaart.js (wakker), overgenomen 27-12-2026
+((boot) => {
+  const er = () => typeof document === "undefined" || !document.querySelector || !document.querySelector("home-assistant") || !!window.customElements.get("home-assistant");
+  if (er()) { boot(); return; }
+  let n = 0;
+  const t = setInterval(() => { if (er() || ++n > 400) { clearInterval(t); boot(); } }, 50);
+})(() => {
+  if (customElements.get("batterijplan-status")) return;
   const BASE = "/batterijplan_frontend/";
 
   // House-style icons (own work) as icon set "batterijplan:", so the cards have their icons without any other integration.
@@ -337,7 +406,7 @@
 "Totalen": "Totals",
 "geteld sinds": "counting since",
 "Opgeleverd": "Earned",
-"Live (echt gestuurd)": "Live (really steered)", "Capaciteit (experiment)": "Capacity (experiment)", "Extra besparing als je de optimale capaciteit had gehad. Alleen echte dagbedragen, niets doorgerekend.": "Extra savings had you had the optimal capacity. Only real day amounts, nothing extrapolated.", "Per jaar": "Per year", "Maanden dit jaar": "Months this year", "Periode": "Period", "Trend": "Trend", "Extra besparing": "Extra savings", "Optimaal": "Optimal", "Maand": "Month", "K": "Q",
+"Live (echt gestuurd)": "Live (really steered)", "Capaciteit": "Capacity", "Extra besparing als je de optimale capaciteit had gehad. Alleen echte dagbedragen, niets doorgerekend.": "Extra savings had you had the optimal capacity. Only real day amounts, nothing extrapolated.", "Per jaar": "Per year", "Maanden dit jaar": "Months this year", "Periode": "Period", "Trend": "Trend", "Extra besparing": "Extra savings", "Optimaal": "Optimal", "Maand": "Month", "K": "Q",
 "Schaduw (zou opleveren)": "Shadow (would earn)",
 "Balk: groen = live, grijs = schaduw (totaal sinds de start).": "Bar: green = live, grey = shadow (total since the start).",
 "Kwartieren ontladen / vastgehouden / overschot:": "Quarters discharged / held / surplus:",
@@ -447,6 +516,12 @@
     "extra marge": "extra margin",
     "Niet van het net laden": "No grid charging",
     "hetzelfde als HBC": "same as HBC",
+    "Batterijsensor": "Battery sensor",
+    "meet waarschijnlijk andersom": "probably measures the wrong way round",
+    "kijk bij de knop Sensoren": "see the Sensors button",
+    "Batterijplan rekent met ontladen als + en laden als −. Na zonsondergang telden net, zon en batterij samen op tot minder dan nul, en met het teken omgedraaid klopt het wel. Open de knop Sensoren om het te herstellen. Zolang dit niet klopt, leert Batterijplan je huisverbruik verkeerd.": "Batterijplan counts discharging as + and charging as −. After sunset, grid, solar and battery added up to less than zero, and with the sign reversed they do add up. Open the Sensors button to fix it. Until then Batterijplan learns your house use wrongly.",
+    "Je batterijsensor meet waarschijnlijk andersom.": "Your battery sensor probably measures the wrong way round.",
+    "Na zonsondergang kwamen net, zon en batterij samen 10 minuten lang onder de −100 W uit. In een huis kan dat niet. Ontladen moet + zijn en laden −. Zet hieronder \"Teken van de batterijsensor omdraaien\" aan, of kies een andere sensor.": "After sunset, grid, solar and battery together stayed below −100 W for 10 minutes. A house cannot do that. Discharging must be + and charging −. Switch on \"Reverse the battery sensor sign\" below, or choose another sensor.",
     "Regels": "Rules",
     "Regel": "Rule",
     "laden": "charging",
@@ -484,6 +559,8 @@
     "Vast": "Fixed",
     "Daluren": "Off-peak hours",
     "weekend en feestdagen de hele dag": "weekend and public holidays all day",
+    "weekend de hele dag": "weekend all day",
+    "feestdagen de hele dag": "public holidays all day",
     "Nachtladen": "Night charging",
     "verschil": "difference",
     "drempel": "threshold",
@@ -825,7 +902,7 @@
 "Totalen": "Summen",
 "geteld sinds": "gezählt seit",
 "Opgeleverd": "Eingebracht",
-"Live (echt gestuurd)": "Live (wirklich gesteuert)", "Capaciteit (experiment)": "Kapazität (Experiment)", "Extra besparing als je de optimale capaciteit had gehad. Alleen echte dagbedragen, niets doorgerekend.": "Zusätzliche Ersparnis mit der optimalen Kapazität. Nur echte Tagesbeträge, nichts hochgerechnet.", "Per jaar": "Pro Jahr", "Maanden dit jaar": "Monate dieses Jahr", "Periode": "Zeitraum", "Trend": "Trend", "Extra besparing": "Zusätzliche Ersparnis", "Optimaal": "Optimal", "Maand": "Monat", "K": "Q",
+"Live (echt gestuurd)": "Live (wirklich gesteuert)", "Capaciteit": "Kapazität", "Extra besparing als je de optimale capaciteit had gehad. Alleen echte dagbedragen, niets doorgerekend.": "Zusätzliche Ersparnis mit der optimalen Kapazität. Nur echte Tagesbeträge, nichts hochgerechnet.", "Per jaar": "Pro Jahr", "Maanden dit jaar": "Monate dieses Jahr", "Periode": "Zeitraum", "Trend": "Trend", "Extra besparing": "Zusätzliche Ersparnis", "Optimaal": "Optimal", "Maand": "Monat", "K": "Q",
 "Schaduw (zou opleveren)": "Schatten (würde einbringen)",
 "Balk: groen = live, grijs = schaduw (totaal sinds de start).": "Balken: grün = live, grau = Schatten (gesamt seit dem Start).",
 "Kwartieren ontladen / vastgehouden / overschot:": "Viertelstunden entladen / gehalten / Überschuss:",
@@ -935,6 +1012,12 @@
     "extra marge": "zusätzliche Reserve",
     "Niet van het net laden": "Nicht aus dem Netz laden",
     "hetzelfde als HBC": "dasselbe wie HBC",
+    "Batterijsensor": "Batteriesensor",
+    "meet waarschijnlijk andersom": "misst wahrscheinlich andersherum",
+    "kijk bij de knop Sensoren": "siehe Schaltfläche Sensoren",
+    "Batterijplan rekent met ontladen als + en laden als −. Na zonsondergang telden net, zon en batterij samen op tot minder dan nul, en met het teken omgedraaid klopt het wel. Open de knop Sensoren om het te herstellen. Zolang dit niet klopt, leert Batterijplan je huisverbruik verkeerd.": "Batterijplan rechnet Entladen als + und Laden als −. Nach Sonnenuntergang ergaben Netz, Sonne und Batterie zusammen weniger als null, mit umgekehrtem Vorzeichen passt es. Öffne die Schaltfläche Sensoren, um das zu beheben. Bis dahin lernt Batterijplan deinen Hausverbrauch falsch.",
+    "Je batterijsensor meet waarschijnlijk andersom.": "Dein Batteriesensor misst wahrscheinlich andersherum.",
+    "Na zonsondergang kwamen net, zon en batterij samen 10 minuten lang onder de −100 W uit. In een huis kan dat niet. Ontladen moet + zijn en laden −. Zet hieronder \"Teken van de batterijsensor omdraaien\" aan, of kies een andere sensor.": "Nach Sonnenuntergang lagen Netz, Sonne und Batterie zusammen 10 Minuten lang unter −100 W. Das kann in einem Haus nicht sein. Entladen muss + sein und Laden −. Schalte unten \"Vorzeichen des Batteriesensors umkehren\" ein oder wähle einen anderen Sensor.",
     "Regels": "Regeln",
     "Regel": "Regel",
     "laden": "Laden",
@@ -972,6 +1055,8 @@
     "Vast": "Fest",
     "Daluren": "Nebenzeiten",
     "weekend en feestdagen de hele dag": "Wochenende und Feiertage ganztägig",
+    "weekend de hele dag": "Wochenende ganztägig",
+    "feestdagen de hele dag": "Feiertage ganztägig",
     "Nachtladen": "Nachtladen",
     "verschil": "Unterschied",
     "drempel": "Schwelle",
@@ -1030,9 +1115,13 @@
   const allin = (pa) => (pa || {}).prijzen === "all-in";
   // money in the house style: more than 0 = "+ € x" green, exactly 0 = "€ 0,00" grey, less than 0 = "– € x" orange
   const geld = (v) => { const r = Math.round((Number(v) || 0) * 100) / 100;
-    return r > 0 ? { txt: "+ € " + nl(r, 2), kleur: "#66bb6a" } : r < 0 ? { txt: "– € " + nl(-r, 2), kleur: "#ff9800" } : { txt: "€ " + nl(0, 2), kleur: "var(--secondary-text-color)" }; };
+    return r > 0 ? { txt: "+ € " + nl(r, 2), kleur: "#66bb6a" } : r < 0 ? { txt: "– € " + nl(-r, 2), kleur: "#ff9800" } : { txt: "€ " + nl(0, 2), kleur: "var(--hbp-gedempt,var(--secondary-text-color))" }; };
   const arr = (v) => { if (Array.isArray(v)) return v; try { return JSON.parse(v); } catch (e) { return []; } };
 
+  // bron: Batterijplan Pro 1.2.2, overgenomen 26-12-2026 (batterijplan-pro2-cards.js)
+  const RAND = 'border-style:solid;border-color:transparent;border-width:' + ['top', 'right', 'bottom', 'left'].map(function (k) { return 'var(--safe-area-inset-' + k + ',env(safe-area-inset-' + k + ',0px))'; }).join(' ');
+  const TIK = '@media (pointer:coarse){.hbp-tik{position:relative}.hbp-tik::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}' +
+    '.hbp-balk{min-height:44px}.hbp-kop{position:sticky;top:calc(-1*var(--bt,0px));z-index:6;display:flex;align-items:center;min-height:48px;box-sizing:border-box;margin-top:calc(-1*var(--bp,0px));margin-left:calc(-1*var(--bz,0px));margin-right:calc(-1*var(--bz,0px));padding:0 var(--bz,0px);background:inherit;border-radius:16px 16px 0 0}}';
   class BpBase extends HTMLElement {
     setConfig(c) { this._config = Object.assign({}, c || {}); this._key = null; if (this._hass) this._render(); }
     set hass(h) {
@@ -1054,21 +1143,21 @@
       this.shadowRoot.innerHTML =
         "<style>:host{display:block}ha-card{overflow:hidden}" +
         ".hdr{display:flex;flex-direction:column;gap:10px;padding:16px 16px 0}" +
-        ".title{font-size:20px;font-weight:700;color:var(--primary-text-color);display:flex;align-items:center;gap:8px}.title ha-icon{--mdc-icon-size:24px}" +
+        ".title{font-size:20px;font-weight:700;color:var(--hbp-tekst,var(--primary-text-color));display:flex;align-items:center;gap:8px}.title ha-icon{--mdc-icon-size:24px}" +
         ".chips{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}" +
         ".chip{display:flex;flex-direction:column}.chip .v{font-size:24px;line-height:1.2}.chip .u{font-size:15px;margin-left:2px;opacity:.9}" +
-        ".chip .n{font-size:12px;color:var(--secondary-text-color)}.chip[title]{cursor:help}.chip[title] .n{text-decoration:underline dotted;text-underline-offset:3px}" +
-        ".i{--mdc-icon-size:20px;color:#8ab4f8;cursor:pointer}.uitleg{display:none}" +
-        ".ui-scherm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}" +
-        ".ui-paneel{width:100%;max-width:560px;max-height:85vh;overflow:auto;border-radius:12px;background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:0 8px 30px rgba(0,0,0,.5);padding:14px 16px;font-size:13px;line-height:1.55;color:var(--primary-text-color)}" +
-        ".ui-kop{display:flex;align-items:center;gap:10px;margin-bottom:10px}.ui-kop b{font-size:15px}.terug{cursor:pointer;color:var(--primary-color);font-size:13px;padding:2px 10px;border:1px solid var(--divider-color);border-radius:14px;user-select:none}" +
+        ".chip .n{font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color))}.chip[title]{cursor:help}.chip[title] .n{text-decoration:underline dotted;text-underline-offset:3px}" +
+        ".i{font-size:13px;font-weight:400;line-height:1.45;letter-spacing:normal;white-space:nowrap;flex:none;color:#8ab4f8;cursor:pointer}.uitleg{display:none}" +
+        ".ui-scherm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;" + RAND + "}" + TIK + "" +
+        ".ui-paneel{width:100%;max-width:560px;max-height:min(85vh,calc(100% - 30px));overflow:auto;border-radius:12px;background:var(--hbp-kaart,var(--card-background-color));border:1px solid var(--hbp-lijn,var(--divider-color));box-shadow:0 8px 30px rgba(0,0,0,.5);padding:14px 16px;font-size:13px;line-height:1.55;color:var(--hbp-tekst,var(--primary-text-color))}" +
+        ".ui-kop{display:flex;align-items:center;gap:10px;margin-bottom:10px}.ui-kop b{font-size:15px}.terug{cursor:pointer;color:var(--hbp-accent,var(--primary-color));font-size:13px;padding:2px 10px;border:1px solid var(--hbp-lijn,var(--divider-color));border-radius:14px;user-select:none}" +
         ".ui-paneel p{margin:0 0 8px}.ui-paneel p:last-child{margin:0}" +
         ".body{position:relative;padding:0 16px 16px}.tip{position:absolute;pointer-events:none;z-index:2;display:none}" +
         "table{border-collapse:collapse;font-size:13px;margin-top:10px}td{padding:3px 10px 3px 0;vertical-align:top}" +
-        ".leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--secondary-text-color);margin-top:8px}" +
+        ".leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color));margin-top:8px}" +
         ".leg span{display:inline-flex;align-items:center;gap:4px}.dot{width:10px;height:10px;border-radius:2px;display:inline-block}" +
-        "</style><ha-card><div class='hdr'><div class='title'>" + (c.icon ? "<ha-icon icon='" + esc(c.icon) + "'></ha-icon>" : "") +
-        "<span>" + esc(t(c.title || "")) + "</span><ha-icon class='i' icon='mdi:information-outline' title='" + esc(t("Hoe lees je dit?")) + "'></ha-icon></div><div class='uitleg'></div><div class='chips'></div></div><div class='body'></div></ha-card>";
+        "</style><style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card><div class='hdr'><div class='title'>" + 
+        "<span>" + esc(t(c.title || "")) + "</span><span class='i' role='button' tabindex='0' title='" + esc(t("Hoe lees je dit?")) + "'>(i)</span></div><div class='uitleg'></div><div class='chips'></div></div><div class='body'></div></ha-card>";
       this._card = this.shadowRoot.querySelector("ha-card");
       this._chips = this.shadowRoot.querySelector(".chips");
       this._body = this.shadowRoot.querySelector(".body");
@@ -1079,7 +1168,7 @@
     _toonUitleg() {
       if (this._uiScherm) return;
       const scherm = document.createElement("div"); scherm.className = "ui-scherm";
-      scherm.innerHTML = "<div class='ui-paneel'><div class='ui-kop'><span class='terug'>‹ " + esc(t("Terug")) + "</span><b>" + esc(t("Hoe lees je dit?")) + "</b></div><div class='ui-tekst'></div></div>";
+      scherm.innerHTML = "<div class='ui-paneel'><div class='ui-kop hbp-kop' style='--bt:14px;--bp:14px;--bz:16px'><span class='terug hbp-tik'>‹ " + esc(t("Terug")) + "</span><b>" + esc(t("Hoe lees je dit?")) + "</b></div><div class='ui-tekst'></div></div>";
       scherm.querySelector(".ui-tekst").innerHTML = this._uitlegHtml || "";
       const dicht = () => { scherm.remove(); this._uiScherm = null; this._uiDicht = null; document.removeEventListener("keydown", esc_); };
       const esc_ = (e) => { if (e.key === "Escape") dicht(); };
@@ -1134,15 +1223,15 @@
       if (!this._P) { try { this._P = localStorage.getItem("batterijplan-opbrengst-periode") || "Days"; } catch (e) { this._P = "Days"; } }
       const P = this._P, dagen = this._dagen, maanden = this._maanden || [];
       const css = "<style>.pp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:6px 0 10px}" +
-        ".pk{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color);color:var(--primary-text-color);padding:8px 2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-        ".pk.on{background:#22c55e;border-color:#22c55e;color:#0b1220}.tot{border:1px solid var(--divider-color);border-radius:10px;padding:10px 12px;margin-bottom:10px}" +
-        ".tot .k{font-size:12px;color:var(--secondary-text-color);margin-bottom:6px}.bxs{display:flex;flex-wrap:wrap;gap:12px}.bx{flex:1;min-width:110px}.bx .l{font-size:11px;color:var(--secondary-text-color)}.bx .w{font-size:20px;font-weight:700}" +
-        ".lb{height:8px;border-radius:4px;background:rgba(148,163,184,.15);overflow:hidden;margin:8px 0 4px;display:flex}.vt{font-size:11px;color:var(--secondary-text-color)}" +
-        ".kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.wd{text-align:center;font-size:11px;color:var(--secondary-text-color)}.tls{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}" +
-        ".tl{border:1px solid var(--divider-color);border-radius:10px;padding:8px 10px;min-width:0}.tl.dim{opacity:.35}.tl .h{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--secondary-text-color)}" +
-        ".tl .bar{height:8px;border-radius:4px;background:rgba(148,163,184,.15);overflow:hidden;margin:6px 0 4px}.tl .bar i{display:block;height:100%}.tl .w{font-size:16px;font-weight:600;white-space:nowrap}.tl .s{font-size:11px;color:var(--secondary-text-color);min-height:14px}" +
+        ".pk{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--hbp-lijn,var(--divider-color));border-radius:10px;background:var(--hbp-kaart,var(--card-background-color));color:var(--hbp-tekst,var(--primary-text-color));padding:8px 2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+        ".pk.on{background:#0e7490;border-color:#0e7490;color:#fff}.tot{border:1px solid var(--hbp-lijn,var(--divider-color));border-radius:10px;padding:10px 12px;margin-bottom:10px}" +
+        ".tot .k{font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color));margin-bottom:6px}.bxs{display:flex;flex-wrap:wrap;gap:12px}.bx{flex:1;min-width:110px}.bx .l{font-size:11px;color:var(--hbp-gedempt,var(--secondary-text-color))}.bx .w{font-size:20px;font-weight:700}" +
+        ".lb{height:8px;border-radius:4px;background:rgba(148,163,184,.15);overflow:hidden;margin:8px 0 4px;display:flex}.vt{font-size:11px;color:var(--hbp-gedempt,var(--secondary-text-color))}" +
+        ".kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.wd{text-align:center;font-size:11px;color:var(--hbp-gedempt,var(--secondary-text-color))}.tls{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}" +
+        ".tl{border:1px solid var(--hbp-lijn,var(--divider-color));border-radius:10px;padding:8px 10px;min-width:0}.tl.dim{opacity:.35}.tl .h{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color))}" +
+        ".tl .bar{height:8px;border-radius:4px;background:rgba(148,163,184,.15);overflow:hidden;margin:6px 0 4px}.tl .bar i{display:block;height:100%}.tl .w{font-size:16px;font-weight:600;white-space:nowrap}.tl .s{font-size:11px;color:var(--hbp-gedempt,var(--secondary-text-color));min-height:14px}" +
         ".mnd{font-size:14px;font-weight:600;margin-bottom:8px}.exp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}" +
-        ".exp button{font:inherit;font-size:13px;border-radius:999px;border:1.5px solid var(--primary-color);background:none;color:var(--primary-text-color);padding:7px 16px;cursor:pointer}" +
+        ".exp button{font:inherit;font-size:13px;border-radius:999px;border:1.5px solid #0e7490;background:none;color:var(--hbp-tekst,var(--primary-text-color));padding:7px 16px;cursor:pointer}" +
         "@media (max-width:600px){.kal .tl{padding:5px 4px}.kal .tl .w{font-size:11px}.kal .tl .s{display:none}.pk{font-size:11px}}</style>";
       const knop = [["Days", "Dagen"], ["Weeks", "Weken"], ["Months", "Maanden"], ["Quarters", "Kwartalen"], ["Year", "Jaar"]];
       const kop = "<div class='pp'>" + knop.map(([k, n]) => "<button class='pk" + (k === P ? " on" : "") + "' data-per='" + k + "'>" + esc(t(n)) + "</button>").join("") + "</div>";
@@ -1153,7 +1242,7 @@
       const som = (l) => l.reduce((x, y) => x + y.v, 0);
       const eurK = (v) => { const g = geld(v); return "<span style='color:" + g.kleur + "'>" + esc(g.txt) + "</span>"; };
       const trend = (v, vorig) => { if (vorig == null) return "<span>•</span>"; const d = v - vorig, drempel = Math.max(0.01, Math.abs(vorig) * 0.05);
-        return Math.abs(d) < drempel ? "<span>=</span>" : d > 0 ? "<span style='color:#22c55e'>▲</span>" : "<span style='color:#ff9800'>▼</span>"; };
+        return Math.abs(d) < drempel ? "<span>=</span>" : d > 0 ? "<span style='color:#66bb6a'>▲</span>" : "<span style='color:#ff9800'>▼</span>"; };
       const vak = (label, v, max, vorig, dim, onder) => { const w = v != null && max > 0 ? Math.max(Math.abs(v) / max * 100, Math.abs(v) >= 0.005 ? 6 : 0) : 0;
         return "<div class='tl" + (dim ? " dim" : "") + "'><div class='h'>" + (dim ? "<span>•</span>" : trend(v, vorig)) + "<span>" + esc(label) + "</span></div>" +
           "<div class='bar'><i style='width:" + w + "%;background:" + (v < 0 ? "#ff9800" : "#66bb6a") + "'></i></div><div class='w'>" + (v != null && !dim ? eurK(v) : "–") + "</div><div class='s'>" + esc(onder || "") + "</div></div>"; };
@@ -1194,7 +1283,7 @@
       const totalen = "<div class='tot'><div class='k'>" + esc(t("Totalen") + " · " + scope + (sinds ? " · " + t("geteld sinds") + " " + sinds.toLocaleDateString(loc) : "")) + "</div><div class='bxs'>" +
         bx(t("Opgeleverd"), eurK(tot)) + bx(t("Gemiddeld per dag"), eurK(inScope.length ? tot / inScope.length : 0)) +
         bx(t("Beste dag"), beste.d ? eurK(beste.v) + "<div class='vt'>" + esc((DG[beste.d.getDay()] || "") + " " + beste.d.getDate() + " " + MN[beste.d.getMonth()]) + "</div>" : "–") +
-        ((this._hass.states["switch.batterijplan_live"] || {}).state === "on" ? "" : bx(t("Schaduw (zou opleveren)"), eurK(schaduw), "var(--secondary-text-color)")) +  // schaduw alleen tonen als Live uit staat
+        ((this._hass.states["switch.batterijplan_live"] || {}).state === "on" ? "" : bx(t("Schaduw (zou opleveren)"), eurK(schaduw), "var(--hbp-gedempt,var(--secondary-text-color))")) +  // schaduw alleen tonen als Live uit staat
         
         bx(t("Dit contractjaar"), pk.state && !["unknown", "unavailable"].includes(pk.state) ? eurK(Number(pk.state) || 0) + (pk.attributes && pk.attributes.periode_start ? "<div class='vt'>" + esc(t("sinds") + " " + String(pk.attributes.periode_start).split("-").reverse().join("-")) + "</div>" : "") : "–") + "</div>" +
         ((this._hass.states["switch.batterijplan_live"] || {}).state === "on" ? "" : "<div class='lb'><i style='width:" + (totaal ? Math.abs(live) / totaal * 100 : 0) + "%;background:#66bb6a'></i><i style='flex:1;background:#94a3b8'></i></div>") +
@@ -1227,7 +1316,7 @@
         t("Bij terugleveren telt wat je ontvangt, minus wat het kost om die lading later weer goedkoop in te kopen.") + "</p>" +
         "<p><b>" + t("Schaduw") + "</b> = " + t("wat het had opgeleverd terwijl Live uit stond (niet echt verdiend).") + " <b>" + t("Live") + "</b> = " + t("wat het opleverde terwijl Batterijplan echt stuurde.") + "</p>" +
         "<p>" + t("Het blijft een schatting; je energierekening is het echte bewijs. Staat HBC niet op Dynamic, dan telt er niets bij.") + "</p>");
-      const rij = (l, w, vet) => "<tr><td style='padding:6px 12px 6px 0;border-top:1px solid var(--divider-color)'>" + l + "</td><td style='padding:6px 0;border-top:1px solid var(--divider-color);text-align:right;white-space:nowrap'>" + (vet ? "<b>" + w + "</b>" : w) + "</td></tr>";
+      const rij = (l, w, vet) => "<tr><td style='padding:6px 12px 6px 0;border-top:1px solid var(--hbp-lijn,var(--divider-color))'>" + l + "</td><td style='padding:6px 0;border-top:1px solid var(--hbp-lijn,var(--divider-color));text-align:right;white-space:nowrap'>" + (vet ? "<b>" + w + "</b>" : w) + "</td></tr>";
       this._body.innerHTML = "<table style='width:100%;margin-top:4px'>" +
         rij(t("Totaal sinds") + " " + esc(a.sinds || t("start")), eur(m.state), true) +
         rij(t("Schaduw (zou opleveren)"), eur(a.eur_schaduw)) +
@@ -1236,9 +1325,73 @@
     }
   }
 
+  // ---- a new version of the cards: taken over from Batterijplan Pro 1.2.2, batterijplanpro-card.js
+  var KAART_PAD = '/batterijplan_frontend/';  // Batterijplan's own folder: every check and every load below looks only here
+  function kaartSensor(h) { var S = (h && h.states) || {}; return S['sensor.batterijplan_live'] || S['sensor.batterijplan_live_2']; }
+  function geladenVersie(naam) {
+    try { var e = performance.getEntriesByType('resource').filter(function (x) { return x.name.indexOf(KAART_PAD + naam) >= 0; }), m = e.length ? /[?&]v=([0-9a-f]+)/.exec(e[e.length - 1].name) : null; return m ? m[1] : ''; } catch (x) { return ''; }
+  }
+  var BOUW = geladenVersie('batterijplan-cards.js');
+  // After a restart a page that was open keeps running the OLD files (the address of a file carries a new hash only for a page that is loaded again). The sensor Live says which versions this start serves:
+  // a card file that this page does not have yet is loaded here (only the files of this list, from Batterijplan's own folder, with a hash from the sensor), and a file that is loaded in another version
+  // makes the button row say "new version, tap to refresh". Nothing is replaced silently: a file that is already running cannot be swapped.
+  var KAART_TEST = {
+    'batterijplan-cards.js': function () { return true; },
+    'batterijplan-plan-card.js': function () { return !!customElements.get('batterijplan-plan-card'); },
+    'batterijplan-dag-card.js': function () { return !!customElements.get('batterijplan-dag-card'); },
+    'batterijplan-vandaag-cards.js': function () { return !!customElements.get('batterijplan-spaarlijn-card'); },
+    'batterijplan-capaciteit-card.js': function () { return !!customElements.get('batterijplan-capaciteit'); },
+    'batterijplan-piek-cards.js': function () { return !!customElements.get('batterijplan-piek'); },
+    'batterijplan-instellingen-card.js': function () { return !!customElements.get('batterijplan-indeling'); },
+    'batterijplan-meters-card.js': function () { return !!customElements.get('batterijplan-live'); },
+    'batterijplan-contract-card.js': function () { return !!customElements.get('batterijplan-contract'); }
+  };
+  function laadBestanden(namen, srv) {
+    var i = 0;
+    (function volgende() {
+      if (i >= namen.length) return;
+      var n = namen[i++], el = document.createElement('script');
+      el.type = 'module'; el.src = KAART_PAD + n + '?v=' + srv[n]; el.onload = volgende; el.onerror = volgende; document.head.appendChild(el);
+    })();
+  }
+  function kaartenControle(h) {
+    var s = kaartSensor(h), srv = s && s.attributes && s.attributes.kaarten, nieuw = false, wacht = [];
+    if (!srv || typeof srv !== 'object') return false;
+    Object.keys(KAART_TEST).forEach(function (n) {
+      var v = srv[n]; if (typeof v !== 'string' || !/^[0-9a-f]{4,64}$/.test(v)) return;
+      var g = n === 'batterijplan-cards.js' ? BOUW : geladenVersie(n);
+      if (KAART_TEST[n]()) { if (g && g !== v) nieuw = true; return; }
+      if (g) return;  // asked for and on its way
+      window.__batterijplanLaad = window.__batterijplanLaad || {};
+      if (!window.__batterijplanLaad[n]) { window.__batterijplanLaad[n] = 1; wacht.push(n); }
+    });
+    if (wacht.length) laadBestanden(wacht, srv);
+    return nieuw;
+  }
+  // A tap on "new version" has to work for everyone, without a hard refresh: the browser keeps a card file for weeks under its address (its own memory and
+  // the "file-cache" of the Home Assistant app). So Batterijplan's own card addresses (the ones this page loaded and the ones the server serves now; nothing of another app) are taken out of that
+  // cache and fetched fresh, and then the page is loaded again. The page is loaded again in every case: also when this fails or takes too long.
+  function eigenAdressen(h) {
+    var uit = [], basis = window.location.href;
+    function zet(u) { try { var a = new URL(u, basis); if (a.origin === window.location.origin && a.pathname.indexOf(KAART_PAD) === 0 && /\.js$/.test(a.pathname) && uit.indexOf(a.href) < 0) uit.push(a.href); } catch (x) { /* not an address */ } }
+    try { performance.getEntriesByType('resource').forEach(function (e) { zet(e.name); }); } catch (x) { /* no list */ }
+    try { Array.prototype.forEach.call(document.scripts, function (s) { if (s.src) zet(s.src); else (String(s.textContent).match(/\/batterijplan_frontend\/[A-Za-z0-9_.-]+\.js\?v=[0-9a-f]+/g) || []).forEach(zet); }); } catch (x) { /* no scripts */ }
+    var s = kaartSensor(h), srv = (s && s.attributes && s.attributes.kaarten) || {};
+    Object.keys(KAART_TEST).forEach(function (n) { if (typeof srv[n] === 'string' && /^[0-9a-f]{4,64}$/.test(srv[n])) zet(KAART_PAD + n + '?v=' + srv[n]); });
+    return uit;
+  }
+  function ververs(h) {
+    var klaar = false;
+    function herlaad() { if (!klaar) { klaar = true; window.location.reload(); } }
+    setTimeout(herlaad, 8000);
+    var adressen = eigenAdressen(h), c = window.caches;
+    var gewist = c && c.open ? Promise.resolve().then(function () { return c.open('file-cache'); }).then(function (k) { return Promise.all(adressen.map(function (u) { return k.delete(u); })); }).catch(function () {}) : Promise.resolve();
+    return gewist.then(function () { return Promise.all(adressen.map(function (u) { return Promise.resolve().then(function () { return window.fetch(u, { cache: 'reload' }); }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); })); }).then(herlaad, herlaad);
+  }
+
   // ------------------------------------------------------------------------------------------------
   // Buttons: a row of buttons that each open a window with ordinary HA cards inside, plus the Live switch. Keeps the start page compact.
-  //   knoppen: [{ naam, melding: instellingen|sensoren, breed (px, optional), kaarten: [card config, ...] }]
+  //   knoppen: [{ naam, url (opens in a new tab instead of a window), melding: instellingen|sensoren, breed (px, optional), kaarten: [card config, ...] }]
   class BpKnoppen extends HTMLElement {
     setConfig(c) { this._config = Object.assign({ live: "switch.batterijplan_live", knoppen: [] }, c || {}); this._open = null; this._teken(); }
     set hass(h) {
@@ -1246,11 +1399,12 @@
       (this._kaarten || []).forEach((k) => { k.hass = h; });
       const S = h.states, ids = [this._config.live, "number.batterijplan_capaciteit",
         "text.batterijplan_sensor_net", "text.batterijplan_sensor_zon", "text.batterijplan_sensor_batterij", "text.batterijplan_sensor_ev"];
-      const sen = this._sensoren(), ha = (S["sensor.batterijplan_advies_hbc"] || {}).attributes || {}, key = ids.concat(sen).map((id) => (S[id] || {}).state).join("|") + LANG + [ha.cheapest_verschil, ha.expensive_verschil, ha.solar_verschil].join("");
+      const sen = this._sensoren(), ha = (S["sensor.batterijplan_advies_hbc"] || {}).attributes || {}, key = ids.concat(sen).map((id) => (S[id] || {}).state).join("|") + this._tekenFout() + LANG + kaartenControle(h) + [ha.cheapest_verschil, ha.expensive_verschil, ha.solar_verschil].join("");
       if (key !== this._key) { this._key = key; this._teken(); }
     }
     getCardSize() { return 1; }
     getGridOptions() { return { columns: "full", rows: "auto" }; }
+    _tekenFout() { const S = (this._hass || {}).states || {}; return !!((S["sensor.batterijplan_2"] || S["sensor.batterijplan"] || {}).attributes || {}).teken_fout; }
     _sensoren() {
       const S = (this._hass || {}).states || {};
       return ["net", "zon", "batterij", "ev"].map((k) => String((S["text.batterijplan_sensor_" + k] || {}).state || "").trim()).filter((v) => v && v !== "unknown");
@@ -1260,7 +1414,7 @@
       const leeg = (k) => { const v = String((S["text.batterijplan_sensor_" + k] || {}).state || "").trim(); return !v || v === "unknown"; };
       if (m === "instellingen") return !(Number((S["number.batterijplan_capaciteit"] || {}).state) > 1.05);
       if (m === "advies") { const a = (S["sensor.batterijplan_advies_hbc"] || {}).attributes || {}; adviesGem(this._hass, () => { this._key = null; this._teken(); }); return !!(a.cheapest_verschil || a.expensive_verschil || zonAdvies(S).verschil); }
-      if (m === "sensoren") return ["net", "zon", "batterij"].some(leeg) ||
+      if (m === "sensoren") return this._tekenFout() || ["net", "zon", "batterij"].some(leeg) ||
         this._sensoren().some((id) => { const st = (S[id] || {}).state; return st == null || st === "unavailable" || st === "unknown"; });
       return false;
     }
@@ -1271,15 +1425,15 @@
       const c = this._config, S = this._hass.states, live = (S[c.live] || {}).state === "on";
       if (!this._card) {
         this.shadowRoot.innerHTML = "<style>:host{display:block}" +
-          ".rij{display:flex;align-items:center;gap:12px;padding:10px 14px;flex-wrap:wrap}.streep{width:1px;align-self:stretch;background:var(--divider-color)}.pillen{flex:1;display:flex;flex-wrap:wrap;gap:6px}" +
-          ".pil{position:relative;font-size:13px;padding:3px 13px;border:1px solid var(--divider-color);border-radius:14px;color:var(--secondary-text-color);cursor:pointer;user-select:none}" +
-          ".pil:hover,.pil.aan{color:var(--primary-text-color);border-color:var(--secondary-text-color);background:rgba(138,180,248,0.08)}.pil.exp{border-color:#3B82F6}.pil.exp:hover,.pil.exp.aan{border-color:#60A5FA}" +
-          ".pil .stip{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:#ff9800;border:2px solid var(--card-background-color)}" +
-          ".live{display:flex;align-items:center;gap:10px;font:inherit;font-size:13px;color:var(--primary-text-color);cursor:pointer;padding:4px 14px 4px 5px;border-radius:999px;border:1px solid var(--divider-color);background:var(--secondary-background-color,#262932);transition:background .2s}.live.aan{background:rgba(102,187,106,0.15);border-color:#66bb6a}.live.aan .s{color:#66bb6a}.live .s{font-size:11px;color:var(--secondary-text-color)}.sw{width:42px;height:24px;border-radius:999px;background:rgba(0,0,0,.25);border:1px solid var(--divider-color);position:relative;flex:none}.sw::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--secondary-text-color);transition:left .2s}.live.aan .sw::after{left:20px;background:#66bb6a}" +
-          ".scherm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}" +
-          ".paneel{position:relative;width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:14px;background:var(--primary-background-color);box-shadow:0 8px 30px rgba(0,0,0,.5);padding:8px;display:flex;flex-direction:column;gap:8px}" +
-          ".balk{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between}.sluit{cursor:pointer;font-size:13px;color:var(--primary-color);padding:3px 12px;border:1px solid var(--divider-color);border-radius:14px;background:var(--card-background-color);user-select:none}.kruis{cursor:pointer;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--secondary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);user-select:none}.kruis:hover{color:var(--primary-text-color)}" +
-          "</style><ha-card><div class='rij'><button class='live' role='switch'><span class='sw'></span><span class='tx'></span></button><span class='streep'></span><div class='pillen'></div></div></ha-card><div class='laag'></div>";
+          ".rij{display:flex;align-items:center;gap:12px;padding:10px 14px;flex-wrap:wrap}.streep{width:1px;align-self:stretch;background:var(--hbp-lijn,var(--divider-color))}.pillen{flex:1;display:flex;flex-wrap:wrap;gap:6px}" +
+          ".pil{position:relative;font-size:13px;padding:3px 13px;border:1px solid var(--hbp-lijn,var(--divider-color));border-radius:999px;color:var(--hbp-gedempt,var(--secondary-text-color));cursor:pointer;user-select:none}" +
+          ".pil:hover,.pil.aan{color:var(--hbp-tekst,var(--primary-text-color));border-color:var(--hbp-gedempt,var(--secondary-text-color));background:rgba(138,180,248,0.08)}.pil.rand{border-color:#06b6d4;margin-left:auto}.nwrij[hidden]{display:none}.nieuw{cursor:pointer;font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid #ff9800;color:#ff9800}" +
+          ".pil .stip{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:#ff9800;border:2px solid var(--hbp-kaart,var(--card-background-color))}" +
+          ".live{position:relative;display:inline-flex;align-items:center;gap:8px;padding:3px 14px 3px 5px;border:1px solid var(--hbp-lijn,var(--divider-color));border-radius:999px;cursor:pointer;user-select:none;font:inherit;font-size:13px;color:var(--hbp-tekst,var(--primary-text-color));background:none}.live .s{color:var(--hbp-gedempt,var(--secondary-text-color));font-size:11px}.sw{position:relative;width:30px;height:18px;border-radius:999px;background:rgba(148,163,184,.4)}.sw::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}.live.aan{border-color:#66bb6a;background:rgba(102,187,106,.12)}.live.aan .sw{background:#66bb6a}.live.aan .sw::after{left:14px}@media (max-width:600px){.pillen{flex:1 1 280px}.streep{display:none}}" +
+          ".scherm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;" + RAND + "}" + TIK + "" +
+          ".paneel{position:relative;width:100%;max-width:640px;max-height:min(88vh,calc(100% - 16px));overflow:auto;border-radius:12px;background:var(--hbp-kaart,var(--primary-background-color));box-shadow:0 8px 30px rgba(0,0,0,.5);padding:8px;display:flex;flex-direction:column;gap:8px}" +
+          ".balk{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between}.sluit{cursor:pointer;font-size:13px;color:var(--hbp-accent,var(--primary-color));padding:3px 12px;border:1px solid var(--hbp-lijn,var(--divider-color));border-radius:999px;user-select:none}" +
+          "</style><style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card><div class='rij'><button class='live' role='switch'><span class='sw'></span><span class='tx'></span></button><span class='streep'></span><div class='pillen'></div><span class='nwrij' style='flex:0 0 100%' hidden><span class='nieuw' role='button' tabindex='0'></span></span></div></ha-card><div class='laag'></div>";
         this._card = this.shadowRoot.querySelector("ha-card");
         this._pillen = this.shadowRoot.querySelector(".pillen");
         this._laag = this.shadowRoot.querySelector(".laag");
@@ -1287,10 +1441,14 @@
         this._liveTxt = this.shadowRoot.querySelector(".live .tx");
         this._sw.addEventListener("click", () => this._hass.callService("switch", this._sw.classList.contains("aan") ? "turn_off" : "turn_on", { entity_id: this._config.live }));
         this._pillen.addEventListener("click", (e) => { const p = e.target.closest(".pil"); if (p) this._openen(Number(p.dataset.i)); });
+        this._nieuw = this.shadowRoot.querySelector(".nieuw");
+        this._nieuw.addEventListener("click", () => ververs(this._hass));
         this._esc = (e) => { if (e.key === "Escape" && this._open != null) this._openen(null); };
       }
+      this._nieuw.parentNode.hidden = !kaartenControle(this._hass);  // the page still runs older cards than Home Assistant serves
+      this._nieuw.textContent = { nl: "Nieuwe versie — tik om te verversen", en: "New version — tap to refresh", de: "Neue Version — zum Aktualisieren tippen" }[LANG] || "Nieuwe versie — tik om te verversen";
       const verborgen = (k) => !!k.toon && !(this._hass.states[k.toon] && this._hass.states[k.toon].state === "on");
-      const pilHtml = (c.knoppen || []).map((k, i) => verborgen(k) ? "" : "<span class='pil" + (k.experiment ? " exp" : "") + (this._open === i ? " aan" : "") + "' data-i='" + i + "'>" + esc(t(k.naam || "")) +
+      const pilHtml = (c.knoppen || []).map((k, i) => verborgen(k) ? "" : "<span class='pil" + (k.rand ? " rand" : "") + (this._open === i ? " aan" : "") + "' data-i='" + i + "'>" + esc(t(k.naam || "")) +
         (k.melding && this._melding(k.melding) ? "<span class='stip' title='" + esc(t("Hier is iets te doen")) + "'></span>" : "") + "</span>").join("");
       // only rebuild the pills when they really change, so a click is never lost halfway
       if (pilHtml !== this._pilHtml) { this._pilHtml = pilHtml; this._pillen.innerHTML = pilHtml; }
@@ -1300,6 +1458,8 @@
       this.shadowRoot.querySelector(".live").title = t("Uit = schaduw: het plan rekent alleen mee. Aan = Batterijplan stuurt HBC bij.");
     }
     async _openen(i) {
+      const url = i == null ? null : String(((this._config.knoppen || [])[i] || {}).url || "");
+      if (url && url.startsWith("https://")) { window.open(url, "_blank", "noopener"); return; }  // a link button: the open window stays as it is
       zetTaal(this._hass, this._config);
       this._open = (i == null || this._open === i) ? null : i;
       this._laag.innerHTML = ""; this._kaarten = [];
@@ -1311,9 +1471,9 @@
       const paneel = document.createElement("div"); paneel.className = "paneel";
       // option breed (px) per button: a wider window, for example for the report with four buttons side by side
       if (Number(k.breed) > 0) paneel.style.maxWidth = Number(k.breed) + "px";
-      const balk = document.createElement("div"); balk.className = "balk";
-      const sluit = document.createElement("span"); sluit.className = "sluit"; sluit.textContent = "‹ " + t("Terug"); sluit.title = t("Terug");
-      const kruis = document.createElement("span"); kruis.className = "kruis"; kruis.textContent = "✕"; kruis.title = t("Sluiten");
+      const balk = document.createElement("div"); balk.className = "balk hbp-balk";
+      const sluit = document.createElement("span"); sluit.className = "sluit hbp-tik"; sluit.textContent = "‹ " + t("Terug"); sluit.title = t("Terug");
+      const kruis = document.createElement("span"); kruis.className = "sluit hbp-tik"; kruis.textContent = "✕"; kruis.title = t("Sluiten");
       balk.appendChild(sluit); balk.appendChild(kruis); paneel.appendChild(balk); scherm.appendChild(paneel); this._laag.appendChild(scherm);
       scherm.addEventListener("click", (e) => { if (e.target === scherm || e.target === sluit || e.target === kruis) this._openen(null); });
       document.addEventListener("keydown", this._esc);
@@ -1334,24 +1494,24 @@
   // Optional "tabs: [{naam, rows}]" for setting levels; "info" on the card or on a row opens a "Hoe lees je dit?" window.
   const VCSS =
     ".gr{opacity:.45;pointer-events:none;filter:grayscale(.6)}.gr .grr{font-size:12px;color:var(--muted);padding:0 0 8px;font-style:italic}" +
-    ":host{display:block;--line:var(--divider-color,#30333c);--muted:var(--secondary-text-color,#9aa0aa);--card2:var(--secondary-background-color,#262932)}" +
+    ":host{display:block;--line:var(--hbp-lijn,var(--divider-color,#30333c));--muted:var(--hbp-gedempt,var(--secondary-text-color,#9aa0aa));--card2:var(--hbp-vlak,var(--secondary-background-color,#262932))}" +
     "ha-card{padding:16px 18px 8px;container-type:inline-size}" +
-    ".title{font-size:20px;font-weight:700;color:var(--primary-text-color);display:flex;align-items:center;gap:8px;margin-bottom:6px}.title ha-icon{--mdc-icon-size:24px}" +
-    ".i{--mdc-icon-size:20px;color:#8ab4f8;cursor:pointer}.title .i{margin-left:auto}" +
+    ".title{font-size:20px;font-weight:700;color:var(--hbp-tekst,var(--primary-text-color));display:flex;align-items:center;gap:8px;margin-bottom:6px}.title ha-icon{--mdc-icon-size:24px}" +
+    ".i{font-size:13px;font-weight:400;line-height:1.45;letter-spacing:normal;white-space:nowrap;flex:none;color:#8ab4f8;cursor:pointer}.title .i{margin-left:auto}" +
     ".tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card2);border-radius:12px;padding:4px;gap:4px;margin:6px 0 4px}" +
     ".tab{font:inherit;font-size:14px;border:0;border-radius:9px;background:none;color:var(--muted);padding:8px 6px;cursor:pointer}" +
-    ".tab.on{background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:600}" +
+    ".tab.on{background:#0e7490;color:#fff;font-weight:600}" +
     ".tabsub{font-size:12px;color:var(--muted);margin:2px 2px 0}" +
     ".f{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,auto);gap:6px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}" +
     ".rows>.f:first-child,.sec+.f{border-top:0}" +
     ".sec{font-size:15px;font-weight:500;margin:14px 0 2px;padding-top:12px;border-top:2px solid var(--line)}.rows>.sec:first-child{border-top:0;margin-top:4px;padding-top:0}" +
-    ".nm{font-size:14px;line-height:1.3;display:flex;align-items:flex-start;gap:6px}.nm small{display:block;color:var(--muted);font-size:12px}.nm .i{--mdc-icon-size:17px;flex:none;margin-top:1px}" +
+    ".nm{font-size:14px;line-height:1.3;display:flex;align-items:flex-start;gap:6px}.nm small{display:block;color:var(--muted);font-size:12px}.nm .i{flex:none;margin-top:1px}" +
     ".f.wide{grid-template-columns:minmax(0,1fr)}.f.na{opacity:.45}" +
     ".stp{display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:999px;background:var(--card2);height:36px;justify-self:end}" +
-    ".stp button{width:36px;height:36px;border:0;background:none;color:var(--primary-text-color);font-size:19px;cursor:pointer;border-radius:50%}" +
+    ".stp button{width:36px;height:36px;border:0;background:none;color:var(--hbp-tekst,var(--primary-text-color));font-size:19px;cursor:pointer;border-radius:50%}" +
     ".stp button:hover{background:color-mix(in srgb,var(--c) 25%,transparent)}" +
     ".stp b{min-width:64px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:text}" +
-    ".stp input{width:96px;font:inherit;font-size:15px;font-weight:600;text-align:center;border:0;background:none;color:var(--primary-text-color);outline:none}" +
+    ".stp input{width:96px;font:inherit;font-size:15px;font-weight:600;text-align:center;border:0;background:none;color:var(--hbp-tekst,var(--primary-text-color));outline:none}" +
     ".sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}" +
     ".sl output{font-size:15px;font-weight:600;min-width:74px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}" +
     ".sl input{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:999px;margin:0;cursor:pointer;background:linear-gradient(90deg,var(--c) 0 var(--v),var(--card2) var(--v) 100%);border:1px solid var(--line)}" +
@@ -1359,35 +1519,35 @@
     ".sl input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--c)}" +
     ".tg{width:48px;height:28px;border-radius:999px;border:0;background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line);position:relative;cursor:pointer;justify-self:end}" +
     ".tg::after{content:'';position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:left .15s,background .15s}" +
-    ".tg.on{background:var(--c);box-shadow:none}.tg.on::after{left:24px;background:#fff}" +
+    ".tg.on{background:#0e7490;box-shadow:none}.tg.on::after{left:24px;background:#fff}" +
     ".chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}" +
-    ".chip{font:inherit;font-size:13px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--primary-text-color);padding:6px 12px;cursor:pointer}" +
-    ".chip.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 25%,transparent);font-weight:600}" +
+    ".chip{font:inherit;font-size:13px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--hbp-tekst,var(--primary-text-color));padding:6px 12px;cursor:pointer}" +
+    ".chip.on{border-color:#0e7490;background:#0e7490;color:#fff;font-weight:600}" +
     ".knoppen{display:flex;gap:8px;flex-wrap:wrap}" +
-    ".btn{font:inherit;font-size:13px;border-radius:999px;border:1.5px solid var(--primary-color);background:none;color:var(--primary-text-color);padding:7px 16px;cursor:pointer}" +
-    ".btn:hover{background:color-mix(in srgb,var(--primary-color) 22%,transparent)}.btn.zeker{border-color:#ff9800;background:rgba(255,152,0,.18)}" +
+    ".btn{font:inherit;font-size:13px;border-radius:999px;border:1.5px solid var(--hbp-accent,var(--primary-color));background:none;color:var(--hbp-tekst,var(--primary-text-color));padding:7px 16px;cursor:pointer}" +
+    ".btn:hover{background:color-mix(in srgb,var(--hbp-accent,var(--primary-color)) 22%,transparent)}.btn.zeker{border-color:#ff9800;background:rgba(255,152,0,.18)}" +
     ".val{font-size:14px;font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}.val small{display:block;color:var(--muted);font-weight:400;font-size:12px}" +
     ".bk{font-size:12px;color:var(--muted);padding:2px 0 10px}" +
-    ".txt{font:inherit;font-size:14px;font-weight:600;border-radius:10px;border:1.5px solid var(--line);background:var(--card2);color:var(--primary-text-color);padding:7px 12px;cursor:pointer;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    ".txt{font:inherit;font-size:14px;font-weight:600;border-radius:10px;border:1.5px solid var(--line);background:var(--card2);color:var(--hbp-tekst,var(--primary-text-color));padding:7px 12px;cursor:pointer;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".txt.empty{color:var(--muted);font-weight:400;font-style:italic}" +
     ".ed{display:flex;gap:8px;align-items:center}" +
-    ".ed input{font:inherit;font-size:14px;flex:1;min-width:0;border-radius:10px;border:1.5px solid var(--c);background:var(--card2);color:var(--primary-text-color);padding:7px 12px;outline:none}" +
-    ".date{font:inherit;font-size:14px;font-weight:600;border-radius:10px;border:1.5px solid var(--line);background:var(--card2);color:var(--primary-text-color);padding:6px 10px;color-scheme:dark;justify-self:end}" +
+    ".ed input{font:inherit;font-size:14px;flex:1;min-width:0;border-radius:10px;border:1.5px solid var(--c);background:var(--card2);color:var(--hbp-tekst,var(--primary-text-color));padding:7px 12px;outline:none}" +
+    ".date{font:inherit;font-size:14px;font-weight:600;border-radius:10px;border:1.5px solid var(--line);background:var(--card2);color:var(--hbp-tekst,var(--primary-text-color));padding:6px 10px;color-scheme:dark;justify-self:end}" +
     ".f.wide .txt,.f.wide .ed{width:100%}" +
     ".kies{display:grid;gap:4px;margin-top:8px;max-height:260px;overflow:auto}.kies .hulp{font-size:12px;color:var(--muted);margin:2px 2px 4px}" +
-    ".opt{font:inherit;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:none;color:var(--primary-text-color);padding:7px 12px;cursor:pointer}" +
+    ".opt{font:inherit;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:none;color:var(--hbp-tekst,var(--primary-text-color));padding:7px 12px;cursor:pointer}" +
     ".opt:hover{border-color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}.opt.top{border-color:color-mix(in srgb,var(--c) 60%,var(--line))}.opt b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".opt small{grid-column:1;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opt span{grid-row:1/3;grid-column:2;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}" +
     "@container (max-width:460px){.f.tx{grid-template-columns:minmax(0,1fr)}}" +
-    ".ui-scherm{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}" +
-    ".ui-paneel{width:100%;max-width:560px;max-height:85vh;overflow:auto;border-radius:12px;background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:0 8px 30px rgba(0,0,0,.5);padding:14px 16px;font-size:13px;line-height:1.55;color:var(--primary-text-color)}" +
-    ".ui-kop{display:flex;align-items:center;gap:10px;margin-bottom:10px}.ui-kop b{font-size:15px}.terug{cursor:pointer;color:var(--primary-color);font-size:13px;padding:2px 10px;border:1px solid var(--divider-color);border-radius:14px;user-select:none}" +
+    ".ui-scherm{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;" + RAND + "}" + TIK +
+    ".ui-paneel{width:100%;max-width:560px;max-height:min(85vh,calc(100% - 30px));overflow:auto;border-radius:12px;background:var(--hbp-kaart,var(--card-background-color));border:1px solid var(--hbp-lijn,var(--divider-color));box-shadow:0 8px 30px rgba(0,0,0,.5);padding:14px 16px;font-size:13px;line-height:1.55;color:var(--hbp-tekst,var(--primary-text-color))}" +
+    ".ui-kop{display:flex;align-items:center;gap:10px;margin-bottom:10px}.ui-kop b{font-size:15px}.terug{cursor:pointer;color:var(--hbp-accent,var(--primary-color));font-size:13px;padding:2px 10px;border:1px solid var(--hbp-lijn,var(--divider-color));border-radius:14px;user-select:none}" +
     ".ui-paneel p{margin:0 0 8px}.ui-paneel p:last-child,.ui-paneel ul:last-child{margin-bottom:0}.ui-paneel ul{margin:0 0 8px;padding-left:18px}" +
   ".btn.danger{border-color:#ef5350}.btn.danger:hover{background:color-mix(in srgb,#ef5350 18%,transparent)}.btn.dim{opacity:.45}.btn[disabled]{cursor:default}" +
   ".ask{border:1.5px solid #ef5350;border-radius:12px;background:color-mix(in srgb,#ef5350 14%,transparent);padding:14px 16px;margin:4px 0 10px;display:grid;gap:10px;font-size:14px;line-height:1.45}" +
-  ".ask.neutraal{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}.ask p{margin:0}.ask .f{border-top:0;padding:0}.ask .okline{color:#66bb6a}" +
+  ".ask.neutraal{border-color:var(--hbp-accent,var(--primary-color));background:color-mix(in srgb,var(--hbp-accent,var(--primary-color)) 12%,transparent)}.ask p{margin:0}.ask .f{border-top:0;padding:0}.ask .okline{color:#66bb6a}" +
   ".askbtns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.btn.yes{background:#ef5350;border-color:#ef5350;color:#fff;font-weight:600}.btn.yes[disabled]{opacity:.45}" +
-  ".btn.ok{background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:600}.tg.rood.on{background:#ef5350}";
+  ".btn.ok{background:var(--hbp-accent,var(--primary-color));color:var(--text-primary-color,#fff);font-weight:600}.tg.rood.on{background:#ef5350}";
   // info text: blank line = new paragraph, "- " lines = list, **bold**
   const infoHtml = (text) => String(t(text)).split(/\n\s*\n/).map((blk) => {
     const e = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*\w])\*([^*\n]+?)\*(?![*\w])/g, "$1<i>$2</i>"), lines = blk.split("\n");
@@ -1412,10 +1572,10 @@
     if (e.getHours() !== 0 || e.getMinutes() !== 0) return t("Nog te besparen tot") + " " + e.toLocaleString(loc, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     return t("Nog te besparen tot") + " " + t("einde") + " " + (d.toDateString() === new Date().toDateString() ? t("vandaag") : d.toLocaleDateString(loc, { weekday: "long" })) + " (24:00)";
   }
-  // 14-11-2026: capacity experiment in the report — years (5), quarters as a year x Q1-Q4 grid (3 years), months of the running year
+  // 14-11-2026: capacity in the report — years (5), quarters as a year x Q1-Q4 grid (3 years), months of the running year
   function bpCapRap(S) {
-    const sw = S["switch.batterijplan_experiment_capaciteit"], c = S["sensor.batterijplan_capaciteitsadvies"];
-    if (!sw || sw.state !== "on" || !c || !c.attributes.perioden) return null;
+    const c = S["sensor.batterijplan_capaciteitsadvies"];
+    if (!c || !c.attributes.perioden) return null;
     const p = c.attributes.perioden, loc = LOC[LANG] || "nl-NL";
     const eur = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + "€ " + Math.abs(v).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const trend = (r, i) => { const o = r[i + 1]; if (!o || !r[i][1] || !o[1]) return "–"; const x = r[i][6] / r[i][1], y = o[6] / o[1]; return x > y + 0.005 ? "▲" : (x < y - 0.005 ? "▼" : "="); };
@@ -1433,6 +1593,12 @@
   const bpP2 = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? "–" : "€ " + nl(Number(v), 2));  // amounts: two decimals
   const bpHM = (ts) => new Date(ts * 1000).toLocaleTimeString(LOC[LANG] || "nl-NL", { hour: "2-digit", minute: "2-digit" });
   // rows [label, text] about the contract: prices, off-peak hours, whether night charging pays, behaviour, battery flows today
+  // " · weekend and public holidays all day" behind the off-peak hours, or only the one that is on
+  function bpVrij(vd) {
+    const vrij = vd.feestdagen === undefined ? vd.weekend : vd.feestdagen;
+    const k = vd.weekend && vrij ? "weekend en feestdagen de hele dag" : vd.weekend ? "weekend de hele dag" : vrij ? "feestdagen de hele dag" : "";
+    return k ? " · " + t(k) : "";
+  }
   function bpVastRijen(hass, pa, vd) {
     const S = hass.states, w = vastW(hass), dual = vd.tarief === "dubbel", ld = vd.laden || {}, p2 = (n) => String(n).padStart(2, "0");
     const strat = (S["input_select.house_battery_strategy"] || {}).state || "—", ma = (S["sensor.batterijplan_meerwaarde"] || {}).attributes || {};
@@ -1440,7 +1606,7 @@
     const r = [[t("Contract"), t("Vast") + " · " + (dual ? w.x : w.e)]];
     if (dual) {
       r.push([w.n, bpP2(vd.prijs_normaal) + " /kWh"], [w.d, bpP2(vd.prijs_dal) + " /kWh"]);
-      r.push([t("Daluren"), p2(vd.nacht_van) + ":00–" + p2(vd.nacht_tot) + ":00" + (vd.weekend ? " · " + t("weekend en feestdagen de hele dag") : "")]);
+      r.push([t("Daluren"), p2(vd.nacht_van) + ":00–" + p2(vd.nacht_tot) + ":00" + bpVrij(vd)]);
       r.push([t("Nachtladen"), ld.actief ? (ld.reden === "vlaanderen" ? t("aan (Vlaanderen: reserve voor pieken, onder de doelgrens)") : t("aan") + ": " + t("verschil") + " " + nl(Number(ld.verschil_ct), 1) + " ct, " + t("drempel") + " " + nl(Number(ld.drempel_ct), 1) + " ct")
         : t("uit (loont niet)") + ": " + t("verschil") + " " + nl(Number(ld.verschil_ct), 1) + " ct, " + t("drempel") + " " + nl(Number(ld.drempel_ct), 1) + " ct"]);
     } else r.push([t("Prijs"), bpP2(vd.prijs_normaal) + " /kWh"]);
@@ -1494,7 +1660,7 @@
     if (cap) {
       const kop = "| " + [t("Periode"), t("Trend"), t("Extra besparing"), t("Optimaal"), t("Dagen")].join(" | ") + " |", lijn = "|---|---|---|---|---|";
       const md = (rows) => rows.map((x) => "| " + [x.naam, x.trend, x.eur, x.opt, x.dagen].join(" | ") + " |");
-      r.push("## " + t("Capaciteit (experiment)"), t("Extra besparing als je de optimale capaciteit had gehad. Alleen echte dagbedragen, niets doorgerekend."), "");
+      r.push("## " + t("Capaciteit"), t("Extra besparing als je de optimale capaciteit had gehad. Alleen echte dagbedragen, niets doorgerekend."), "");
       if (cap.jaren.length) r.push("### " + t("Per jaar"), kop, lijn, ...md(cap.jaren), "");
       if (cap.kwJaren.length) r.push("### " + t("Kwartalen"), "| | " + [1, 2, 3, 4].map((q) => t("K") + q).join(" | ") + " |", "|---|---|---|---|---|", ...cap.kwJaren.map((y) => "| " + y.jaar + " | " + y.q.map((c) => c ? c.eur + " (" + c.sub + ")" : "–").join(" | ") + " |"), "");
       if (cap.maanden.length) r.push("### " + t("Maanden dit jaar"), kop, lijn, ...md(cap.maanden), "");
@@ -1522,18 +1688,13 @@
     'table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--mut);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--ln);white-space:nowrap}td{padding:6px 8px;border-bottom:1px solid var(--ln);vertical-align:top;overflow-wrap:anywhere}' +
     '.mut{color:var(--mut)}.ok{color:var(--ok)}.or{color:var(--wr)}.warn{color:var(--bad);font-weight:600}code{font-size:12px}' +
     '.bar{display:flex;align-items:center;gap:8px;margin:4px 0}.bl{width:170px;text-align:right;color:var(--mut);font-size:12px}.bt{flex:1;height:12px;background:var(--ln);border-radius:4px;overflow:hidden}.bf{display:block;height:12px;background:var(--ac)}.bv{width:34px;font-size:12px}' +
-    ':root{color-scheme:dark;--bg:#0a121a;--card:#15222e;--tx:#f2f5f8;--mut:#93a3af;--ln:#2a3a48;--ac:#18b9df;--ok:#54d36b;--wr:#f3c44f;--bad:#ef5350}' +
-    'body{background:radial-gradient(circle at 50% 0,#13212f,#0a121a 60%) fixed;color:var(--tx)}.wrap{max-width:1220px;padding:28px}' +
-    '.top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}.top .nm{display:flex;gap:14px;align-items:center}.top img{height:56px;border-radius:12px}.top h1{margin:0;font-size:27px}.meta{color:var(--mut);margin-top:4px}' +
-    '.dl{border:0;border-radius:10px;background:var(--ac);color:#fff;font-weight:800;padding:12px 17px;cursor:pointer;font-size:14px}' +
-    'nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 26px}nav a{color:var(--tx);text-decoration:none;background:#152633;border:1px solid var(--ln);border-radius:999px;padding:7px 12px}nav a:hover{border-color:var(--ac)}' +
-    'section{margin:0 0 26px;scroll-margin-top:12px}h2{font-size:17px;margin:0 0 10px}' +
-    '.box,.kpi,.panel{background:linear-gradient(180deg,#172836,#111e29);border:1px solid var(--ln);border-radius:12px}' +
-    '.panel{overflow:hidden}.kvr{display:flex;justify-content:space-between;gap:16px;padding:12px 16px;border-top:1px solid var(--ln)}.kvr:first-child{border-top:0}.kvr span{color:var(--mut)}.kvr b{text-align:right;overflow-wrap:anywhere}' +
-    '.lead{font-size:14px;line-height:1.6}.lead p{margin:0 0 6px}' +
-    'details.compact{background:linear-gradient(180deg,#172836,#111e29);border:1px solid var(--ln);border-radius:12px;padding:0;margin-top:10px}details.compact>summary{cursor:pointer;padding:12px 16px;font-weight:700;list-style:none}details.compact>summary::before{content:"\\25B8  ";color:var(--ac)}details.compact[open]>summary::before{content:"\\25BE  "}details.compact>.box{border:0;border-top:1px solid var(--ln);border-radius:0;margin:0;background:none}' +
-    '#instellingen td:first-child,#hbc td:first-child{color:var(--mut)}#instellingen td:nth-child(2),#hbc td:nth-child(2){font-weight:700}' +
-    '@media (max-width:640px){.wrap{padding:16px}.top{flex-direction:column}.bl{width:110px}}';
+    '@media (prefers-color-scheme: dark){:root{--bg:#111827;--card:#1f2937;--tx:#e5e7eb;--mut:#9ca3af;--ln:#374151;--ac:#42a5f5;--inf:#8ab4f8;--ok:#66bb6a;--wr:#ff9800;--bad:#ef5350}}' +
+    '.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.top .nm{display:flex;gap:14px;align-items:center}.top img{height:56px;border-radius:12px}.meta{color:var(--mut);font-size:13px}' +
+    'button{background:#0e7490;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}.btns{display:flex;gap:8px;flex-wrap:wrap}button.sec{background:transparent;color:var(--tx);border:1px solid var(--ln)}' +
+    'nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}nav a{border:1px solid var(--ln);border-radius:14px;padding:4px 10px;color:var(--tx);text-decoration:none;font-size:12px;background:var(--card)}' +
+    'section{scroll-margin-top:12px}.panel{background:var(--card);border:1px solid var(--ln);border-radius:12px;overflow:hidden;margin-top:10px}.kvr{display:flex;justify-content:space-between;gap:16px;padding:7px 14px;border-top:1px solid var(--ln)}.kvr:first-child{border-top:0}.kvr span{color:var(--mut)}.kvr b{text-align:right;overflow-wrap:anywhere;font-weight:600}' +
+    '.lead p{margin:0 0 6px}details.compact{background:var(--card);border:1px solid var(--ln);border-radius:12px;margin-top:10px}details.compact>summary{cursor:pointer;padding:12px 14px;font-weight:600}details.compact>.box{border:0;border-top:1px solid var(--ln);border-radius:0;margin:0}' +
+    '#instellingen td:first-child,#hbc td:first-child{color:var(--mut)}#instellingen td:nth-child(2),#hbc td:nth-child(2){font-weight:600}@media (max-width:640px){.bl{width:110px}}@media print{button,nav{display:none}}';
   function bpToon(w, html) { if (!w) return false; try { w.document.open(); w.document.write(html); w.document.close(); return true; } catch (e) { return false; } }
   async function bpRapportHtml(hass, cfg) {
     zetTaal(hass, cfg);
@@ -1597,29 +1758,45 @@
     const dag = pts.length ? "<div class='box'><b>Batterijplan</b>" + balken(telP) + "</div><div class='box'><b>HBC</b>" + balken(telH) + "</div>" : "<div class='box'><span class='mut'>–</span></div>";
     const overig = tabel([t("Overige sensoren"), t("Waarde"), t("Sinds")], eigen.filter((k) => /^(sensor|binary_sensor)\./.test(k)).map(rij));
     const ruw = tabel([t("Alle planwaarden"), t("Waarde")], Object.keys(pa).filter((k) => !["friendly_name", "icon"].includes(k)).sort().map((k) => "<tr><td class='mut'><code>" + esc(k) + "</code></td><td>" + kort(pa[k]) + "</td></tr>"));
-    const NAV = [["samenvatting", "Samenvatting"], ["status", "Status"], ["plan", vd ? "Contract" : "Plan"], ["opbrengst", "Opbrengst"]].concat(piek ? [["capaciteitstarief", "Capaciteitstarief (Vlaanderen)"]] : [])
+    const gis = vd ? null : bpGisteren(pa, true) || null;
+    const NAV = [["samenvatting", "Samenvatting"], ["status", "Status"], ["plan", vd ? "Contract" : "Plan"]].concat(gis ? [["gisteren", gis[0]]] : []).concat([["opbrengst", "Opbrengst"]]).concat(piek ? [["capaciteitstarief", "Capaciteitstarief (Vlaanderen)"]] : [])
       .concat([["instellingen", "Instellingen"], ["hbc", "HBC"]]).concat(vd ? [] : [["dag", "Acties in het plan"]]).concat([["techniek", "Techniek"]]);
     const p2 = (n) => String(n).padStart(2, "0"), bestand = "batterijplan-rapport-" + nu.getFullYear() + p2(nu.getMonth() + 1) + p2(nu.getDate()) + "-" + p2(nu.getHours()) + p2(nu.getMinutes()) + ".html";
     return "<!doctype html><html lang='" + LANG + "'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + esc(t("Batterijplan-rapport")) + "</title><style>" + RAPPORT_CSS + "</style></head><body><div class='wrap'>" +
       "<header class='top'><div class='nm'><img src='" + esc(location.origin) + BASE + "logo-neon.png' alt=''><div><h1>" + esc(t("Batterijplan-rapport")) + "</h1><div class='meta'>" + esc(nu.toLocaleString(loc)) + " · Batterijplan " + esc(versie) + " · Home Assistant " + esc(ha) + "</div></div></div>" +
-      "<button class='dl' id='download'>" + esc(t("Rapport downloaden")) + "</button></header>" +
+      "<div class='btns'><button id='back' class='sec'>" + esc(({ nl: "← Terug naar Home Assistant", en: "← Back to Home Assistant", de: "← Zurück zu Home Assistant" }[LANG] || "← Terug naar Home Assistant")) + "</button><button id='download'>" + esc(t("Rapport downloaden")) + "</button></div></header>" +
       "<nav>" + NAV.map((n) => "<a href='#" + n[0] + "'>" + esc(t(n[1])) + "</a>").join("") + "</nav>" +
       "<section id='samenvatting'><h2>" + esc(t("Samenvatting")) + "</h2>" + samen + "</section>" +
       "<section id='status'><h2>" + esc(t("Status")) + "</h2>" + status + "</section>" +
       "<section id='plan'><h2>" + esc(t(vd ? "Contract" : "Plan")) + "</h2>" + plan + "</section>" +
+      (gis ? "<section id='gisteren'><h2>" + esc(gis[0]) + "</h2>" + kv(gis[1].map((x) => [x[0], esc(x[1])])) + "</section>" : "") +
       "<section id='opbrengst'><h2>" + esc(t("Opbrengst")) + "</h2>" + opbr + "</section>" +
       (piek ? "<section id='capaciteitstarief'><h2>" + esc(t("Capaciteitstarief (Vlaanderen)")) + "</h2>" + piekH + "</section>" : "") +
-      (capH ? "<section id='capaciteit'><h2>" + esc(t("Capaciteit (experiment)")) + "</h2>" + capH + "</section>" : "") +
+      (capH ? "<section id='capaciteit'><h2>" + esc(t("Capaciteit")) + "</h2>" + capH + "</section>" : "") +
       "<section id='instellingen'><h2>" + esc(t("Instellingen")) + " (Batterijplan)</h2>" + inst + "</section>" +
       "<section id='hbc'><h2>HBC</h2>" + hbc + "</section>" +
       (vd ? "" : "<section id='dag'><h2>" + esc(t("Acties in het plan")) + "</h2>" + dag + "</section>") +
       "<section id='techniek'><h2>" + esc(t("Techniek")) + "</h2>" + overig + "<details class='compact'><summary>" + esc(t("Alle planwaarden")) + "</summary>" + ruw + "</details></section>" +
       "<div class='sub' style='margin:20px 0'>" + esc(t(vd ? "Bij een vast contract zet Batterijplan HBC alleen op Self-consumption (en in het dal van een dubbel tarief op Charge), en alleen als Live aan staat. Dit rapport is in je browser gemaakt; er is niets op de server bewaard. Er staan geen namen of adressen in. Lees het na voordat je het deelt." : "Batterijplan stuurt alleen de drie Dynamic-standen van HBC, en alleen als Live aan staat. Dit rapport is in je browser gemaakt; er is niets op de server bewaard. Er staan geen namen of adressen in. Lees het na voordat je het deelt.")) + "</div></div>" +
-      "<script>document.getElementById('download').addEventListener('click',function(){var b=new Blob(['<!doctype html>'+document.documentElement.outerHTML],{type:'text/html;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=" + JSON.stringify(bestand) + ";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1000)});<\/script></body></html>";
+      "<script>(function(){var k=document.getElementById('back');if(!/^(about|blob):$/.test(location.protocol)&&!window.opener){k.remove();return;}k.addEventListener('click',function(){if(window.opener&&!window.opener.closed){window.close();}var r=document.referrer;location.href=(r&&r.indexOf(location.origin)===0)?r:'/batterijplan';});})();document.getElementById('download').addEventListener('click',function(){var b=new Blob(['<!doctype html>'+document.documentElement.outerHTML],{type:'text/html;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=" + JSON.stringify(bestand) + ";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1000)});<\/script></body></html>";
   }
 
   if (window.__bpExpose) { window.__bpExpose.rapportHtml = bpRapportHtml; window.__bpExpose.rapport = bpRapport; }  // for the offline tests only
   // ---------- custom:batterijplan-rapport: the report in its own window behind the Report button ----------
+  // yesterday, from the existing attribute gisteren (96 quarters)
+  function bpGisterenCijfers(pa) {
+    const g = Array.isArray(pa.gisteren) ? pa.gisteren : []; if (g.length < 2) return null;
+    let op = 0, af = 0, zon = 0, anders = 0; const tel = {};
+    g.forEach((p, i) => { zon += (Number(p[7]) || 0) / 4; tel[p[5]] = (tel[p[5]] || 0) + 1; if (p[5] !== p[3]) anders++; if (i) { const d = Number(p[6]) - Number(g[i - 1][6]); if (d > 0) op += d; else af -= d; } });
+    return { g, op, af, zon, anders, tel };
+  }
+  function bpGisteren(pa, pagina) {
+    const c = bpGisterenCijfers(pa); if (!c) return "";
+    const W = ({ nl: ["Gisteren", "Zon", "In de batterij erbij", "Uit de batterij", "Anders dan HBC", "kwartieren"], en: ["Yesterday", "Solar", "Added to the battery", "Taken from the battery", "Different from HBC", "quarters"], de: ["Gestern", "Solar", "In die Batterie", "Aus der Batterie", "Anders als HBC", "Viertelstunden"] })[LANG] || [];
+    const an = (l) => t(ACT_NAAM[l] || "—"), rijen = [[W[1], nl(c.zon, 1) + " kWh"], [W[2], nl(c.op, 1) + " kWh"], [W[3], nl(c.af, 1) + " kWh"], [W[4], c.anders + " " + W[5]]].concat(Object.keys(c.tel).sort((a, b) => c.tel[b] - c.tel[a]).map((k) => [an(k), c.tel[k] + " " + W[5]]));
+    if (pagina) return [W[0], rijen];
+    return "<h4>" + esc(W[0]) + "</h4>" + rijen.map((r) => "<div class='r'><span>" + esc(r[0]) + "</span><b>" + esc(r[1]) + "</b></div>").join("");
+  }
   class BpRapport extends BpBase {
     static getStubConfig() { return { title: "Rapport", icon: "batterijplan:info" }; }
     getGridOptions() { return { columns: "full", rows: "auto" }; }
@@ -1633,18 +1810,15 @@
       const S = this._hass.states, pa = (S[IDS.plan] || {}).attributes || {}, live = (S["switch.batterijplan_live"] || {}).state === "on";
       const an = (l) => t(ACT_NAAM[l] || "—"), kw = ACT_NAAM[pa.actie] ? (pa.actie === pa.hbc_actie ? an(pa.actie) : an(pa.actie) + " (HBC: " + an(pa.hbc_actie) + ")") : "–";
       const mw = S["sensor.batterijplan_meerwaarde"] || { state: 0, attributes: {} }, g = geld(mw.state);
-      const vak = (l, w, sub, kl) => "<div style='flex:1;min-width:140px;border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px'><div style='font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--secondary-text-color)'>" + esc(l) + "</div>" +
-        "<div style='font-size:18px;font-weight:650;margin-top:2px" + (kl ? ";color:" + kl : "") + "'>" + esc(w) + "</div><div style='font-size:12px;color:var(--secondary-text-color)'>" + esc(sub || "") + "</div></div>";
+      const vak = (l, w, sub, kl) => "<div class='r'><span>" + esc(l) + "</span><b" + (kl ? " style='color:" + kl + "'" : "") + ">" + esc(w) + (sub ? " · " + esc(sub) : "") + "</b></div>";
       const kaarten = vak(t("Modus"), live ? "live" : t("schaduw"), live ? t("stuurt HBC") : "", live ? "#66bb6a" : "#ff9800") + vak(t("Komend kwartier"), kw, "") +
         vak(bpNogTot((S[IDS.plan] || {}).attributes), geld((S[IDS.plan] || {}).state).txt, "", geld((S[IDS.plan] || {}).state).kleur) + vak(t("Opgeleverd"), g.txt, t("sinds") + " " + ((mw.attributes || {}).sinds || "–"), g.kleur);
-      const k = "font:inherit;font-size:13px;border-radius:999px;border:1.5px solid var(--primary-color);background:none;color:var(--primary-text-color);padding:7px 16px;cursor:pointer";
+      const k = "font:inherit;font-size:13px;border-radius:999px;border:1.5px solid var(--hbp-accent,var(--primary-color));background:none;color:var(--hbp-tekst,var(--primary-text-color));padding:7px 16px;cursor:pointer";
       if (!this._knoppen) {
-        this._body.innerHTML = "<div class='rk' style='display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 12px'></div>" +
-          "<div style='display:flex;gap:10px;flex-wrap:wrap;align-items:center'>" +
-          "<button data-r='bekijk' style='" + k + ";background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:600'>" + esc(t("Rapport bekijken")) + "</button>" +
-          "<button data-r='download' style='" + k + "'>" + esc(t("Downloaden (.html)")) + "</button>" +
-          "<button data-r='kopie' style='" + k + "'>" + esc(t("Kopiëren voor GitHub")) + "</button>" +
-          "<button data-r='github' style='" + k + "'>" + esc(t("Melding maken op GitHub")) + "</button></div>" +
+        this._card.querySelector(".hdr").style.padding = "14px 16px 0"; this._body.innerHTML = "<style>.r{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;border-bottom:1px solid var(--hbp-lijn,var(--divider-color));padding:6px 0}.r span{color:var(--hbp-gedempt,var(--secondary-text-color))}.r b{text-align:right}h4{margin:14px 0 6px;font-size:14px;color:var(--hbp-gedempt,var(--secondary-text-color))}.u{font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color))}.b{font:inherit;font-size:13px;padding:8px 18px;border-radius:999px;border:1.5px solid #0e7490;background:#0e7490;color:#fff;cursor:pointer;margin:8px 6px 0 0}.b.l{background:transparent;color:var(--hbp-tekst,var(--primary-text-color))}</style><div class='rk'></div>" +
+          "<div class='u' style='margin-top:6px'>" + esc(t("Het rapport wordt in je browser gemaakt uit wat Home Assistant al laat zien. Er wordt niets op de server bewaard.")) + "</div>" +
+          "<button class='b' data-r='bekijk'>" + esc(({ nl: "Rapport openen", en: "Open report", de: "Bericht öffnen" }[LANG] || "Rapport openen")) + "</button>" + "<button class='b l' data-r='download'>" + esc(t("Downloaden (.html)")) + "</button>" +
+          "<h4>" + esc(({ nl: "Melden", en: "Report to the developer", de: "Melden" }[LANG] || "Melden")) + "</h4>" + "<button class='b l' data-r='meld'>" + esc(({ nl: "Iets melden", en: "Report something", de: "Etwas melden" }[LANG] || "Iets melden")) + "</button>" +
           "<div class='rmsg' style='font-size:12px;color:#66bb6a;margin-top:8px;min-height:16px'></div>";
         this._knoppen = true;
         const B = this._body, msg = B.querySelector(".rmsg");
@@ -1654,11 +1828,20 @@
           const d = new Date(), p = (n) => String(n).padStart(2, "0"), naam = "batterijplan-rapport-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + ".html";
           const url = URL.createObjectURL(new Blob([h], { type: "text/html;charset=utf-8" })), a = document.createElement("a"); a.href = url; a.download = naam; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
           msg.textContent = "✓ " + t("Gedownload:") + " " + naam; }));
+        B.querySelector("[data-r='meld']").addEventListener("click", () => {
+          const pop = document.createElement("div"), pil = "font:inherit;font-size:13px;padding:4px 14px;border-radius:999px;cursor:pointer;border:1px solid var(--hbp-lijn,var(--divider-color,rgba(148,163,184,.25)));background:transparent;color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1))";
+          pop.setAttribute("data-bp-meldpop", "1"); pop.setAttribute("style", "position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:40px 16px");
+          pop.innerHTML = "<div style='position:relative;width:min(560px,100%);background:var(--hbp-kaart,var(--card-background-color,#1f2128));border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.5);padding:14px 16px;box-sizing:border-box;color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1))'><div style='display:flex;justify-content:space-between;margin-bottom:10px'><button data-terug='1' style='" + pil + "'>‹ " + esc(t("Terug")) + "</button><button data-x='1' style='font:inherit;font-size:18px;background:none;border:0;color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));cursor:pointer'>✕</button></div>" +
+            "<div style='font-size:17px;font-weight:600;margin-bottom:8px'>" + esc(({ nl: "Iets melden", en: "Report something", de: "Etwas melden" }[LANG] || "Iets melden")) + "</div><div style='display:flex;gap:8px;flex-wrap:wrap'><button data-g='1' style='font:inherit;font-size:14px;padding:9px 20px;border-radius:999px;border:1px solid #0e7490;background:#0e7490;color:#fff;cursor:pointer'>" + esc(t("Melding maken op GitHub")) + "</button><button data-k='1' style='" + pil + "'>" + esc(t("Kopiëren voor GitHub")) + "</button></div><div data-m='1' role='status' style='font-size:13px;margin-top:8px;color:#66bb6a'></div></div>";
+          const weg = () => { document.removeEventListener("keydown", toets); pop.remove(); }, toets = (e) => { if (e.key === "Escape") weg(); };
+          pop.addEventListener("click", (e) => { if (e.target === pop || e.target.closest("[data-terug],[data-x]")) weg(); });
+          pop.querySelector("[data-k]").addEventListener("click", async () => { await kopieer(); pop.querySelector("[data-m]").textContent = msg.textContent; });
+          pop.querySelector("[data-g]").addEventListener("click", () => { window.open("https://github.com/satscan1/hbc-batterijplan/issues/new?template=bug_report.yml", "_blank", "noopener"); kopieer().then((ok) => { if (ok) msg.textContent = "✓ " + t("Gekopieerd. Plak het rapport in de melding."); pop.querySelector("[data-m]").textContent = msg.textContent; }); });
+          document.addEventListener("keydown", toets); document.body.appendChild(pop);
+        });
         const kopieer = async () => { const txt = await bpRapport(this._hass, this._config); try { if (window.isSecureContext && navigator.clipboard) await navigator.clipboard.writeText(txt); else { const ta = document.createElement("textarea"); ta.value = txt; ta.style.cssText = "position:fixed;opacity:0"; this.shadowRoot.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); } msg.textContent = "✓ " + t("Gekopieerd"); return true; } catch (e) { msg.textContent = t("Kopiëren lukte niet. Download het rapport en voeg het bestand toe."); return false; } };
-        B.querySelector("[data-r='kopie']").addEventListener("click", kopieer);
-        B.querySelector("[data-r='github']").addEventListener("click", async () => { const w = window.open("https://github.com/satscan1/hbc-batterijplan/issues/new?template=bug_report.yml", "_blank", "noopener"); await kopieer(); msg.textContent = "✓ " + t("Gekopieerd. Plak het rapport in de melding."); });
       }
-      this._body.querySelector(".rk").innerHTML = kaarten;
+      this._body.querySelector(".rk").innerHTML = kaarten + bpGisteren(pa, false);
     }
   }
 
@@ -1667,9 +1850,14 @@
     set hass(h) {
       this._hass = h; zetTaal(h, this._config);
       const sig = this._rows(true).map((r) => { const s = r.entity && h.states[r.entity]; const x = s && /^[a-z_]+\.[a-z0-9_]+$/.test(s.state) && h.states[s.state];
-        return s ? s.state + (x ? x.state : "") + this._grijs(r) : "-"; }).join("|") + LANG + this._land();
+        return s ? s.state + (x ? x.state : "") + this._grijs(r) : "-"; }).join("|") + LANG + this._land() + this._tekenFout();
       if (sig === this._sig || this._busy || this._edit !== undefined) return;
       this._sig = sig; this._render();
+    }
+    // the notice at the top of the Sensors window (the card with the battery sensor in it)
+    _tekenFout() {
+      if (!this._rows(true).some((r) => r.entity === "text.batterijplan_sensor_batterij")) return false;
+      const S = this._hass.states; return !!((S["sensor.batterijplan_2"] || S["sensor.batterijplan"] || {}).attributes || {}).teken_fout;
     }
     getCardSize() { return 1 + this._rows().length; }
     getGridOptions() { return { columns: "full", rows: "auto" }; }
@@ -1682,7 +1870,7 @@
     // 2.0.0-dev1: names and chip labels may depend on the Home Assistant country (nl / be / de, else nl): name_land / labels_land {nl:..,be:..,de:..}
     _land() { const c = String((this._hass && this._hass.config && this._hass.config.country) || "").toLowerCase(); return ["nl", "be", "de"].includes(c) ? c : "nl"; }
     _naam(r, i) { return "<div class='nm'><div>" + esc((r.name_land && r.name_land[this._land()]) || r.name || r.entity || "") + (r.hint ? "<small>" + esc(r.hint) + "</small>" : "") + "</div>" +
-      (r.info ? "<ha-icon class='i' data-info='" + i + "' icon='mdi:information-outline' title='" + esc(t("Hoe lees je dit?")) + "'></ha-icon>" : "") + "</div>"; }
+      (r.info ? "<span class='i' data-info='" + i + "' role='button' tabindex='0' title='" + esc(t("Hoe lees je dit?")) + "'>(i)</span>" : "") + "</div>"; }
     _askBox(r) {
       const rood = !!r.danger;
       const bk = r.backup_note ? "<div class='okline'>" + esc(t(r.backup_note)) + "</div>" : r.backup ? (this._bk ? "<div class='okline'>✓ " + esc(t("Back-up gemaakt.")) + "</div>" :
@@ -1759,18 +1947,19 @@
       zetTaal(this._hass, this._config);
       if (!this.shadowRoot) this.attachShadow({ mode: "open" });
       const c = this._config, rows = this._rows(), tb = c.tabs ? c.tabs[this._tab] || {} : null;
-      this.shadowRoot.innerHTML = "<style>" + VCSS + "</style><ha-card style='--c:" + esc(c.color || "var(--primary-color)") + "'>" +
-        (c.title ? "<div class='title'>" + (c.icon ? "<ha-icon icon='" + esc(c.icon) + "'></ha-icon>" : "") + "<span>" + esc(c.title) + "</span>" +
-          (c.info ? "<ha-icon class='i' data-info='k' icon='mdi:information-outline' title='" + esc(t("Hoe lees je dit?")) + "'></ha-icon>" : "") + "</div>" : "") +
+      this.shadowRoot.innerHTML = "<style>" + VCSS + "</style><style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card style='--c:" + esc(c.color || "var(--hbp-accent,var(--primary-color))") + "'>" +
+        (c.title ? "<div class='title'>" +  "<span>" + esc(c.title) + "</span>" +
+          (c.info ? "<span class='i' data-info='k' role='button' tabindex='0' title='" + esc(t("Hoe lees je dit?")) + "'>(i)</span>" : "") + "</div>" : "") +
         (c.tabs ? "<div class='tabs'>" + c.tabs.map((x, j) => "<button class='tab" + (j === this._tab ? " on" : "") + "'" + (x.kleur ? " style='" + (j === this._tab ? "background:" : "color:") + esc(x.kleur) + "'" : "") + " data-tab='" + j + "'>" + esc(x.naam || "") + "</button>").join("") + "</div>" +
           (tb.sub ? "<div class='tabsub'>" + esc(tb.sub) + "</div>" : "") : "") +
+        (this._tekenFout() ? "<div class='teken' style='border:1px solid #ff9800;border-radius:10px;padding:10px 12px;margin:6px 0;font-size:13px;line-height:1.5'><b style='color:#ff9800'>" + esc(t("Je batterijsensor meet waarschijnlijk andersom.")) + "</b><br>" + esc(t("Na zonsondergang kwamen net, zon en batterij samen 10 minuten lang onder de −100 W uit. In een huis kan dat niet. Ontladen moet + zijn en laden −. Zet hieronder \"Teken van de batterijsensor omdraaien\" aan, of kies een andere sensor.")) + "</div>" : "") +
         "<div class='rows'>" + rows.map((r, i) => this._row(r, i)).join("") + "</div></ha-card>";
       this._wire(rows);
     }
     _uitleg(text) {
       zetTaal(this._hass, this._config);
       const scherm = document.createElement("div"); scherm.className = "ui-scherm";
-      scherm.innerHTML = "<div class='ui-paneel'><div class='ui-kop'><span class='terug'>‹ " + esc(t("Terug")) + "</span><b>" + esc(t("Hoe lees je dit?")) + "</b></div>" + infoHtml(text) + "</div>";
+      scherm.innerHTML = "<div class='ui-paneel'><div class='ui-kop hbp-kop' style='--bt:14px;--bp:14px;--bz:16px'><span class='terug hbp-tik'>‹ " + esc(t("Terug")) + "</span><b>" + esc(t("Hoe lees je dit?")) + "</b></div>" + infoHtml(text) + "</div>";
       const dicht = (e) => { if (e && e.type === "keydown") { if (e.key !== "Escape") return; e.stopPropagation(); } scherm.remove(); this._uiDicht = null; document.removeEventListener("keydown", dicht, true); };
       scherm.addEventListener("click", (e) => { if (e.target === scherm || e.target.classList.contains("terug")) dicht(); });
       document.addEventListener("keydown", dicht, true);
@@ -1833,6 +2022,7 @@
 
   // ---------- custom:batterijplan-status — status with logo; every line has an (i) with "Hoe lees je dit?" ----------
   const ST_INFO = {
+    tekenbat: "Batterijplan rekent met ontladen als + en laden als −. Na zonsondergang telden net, zon en batterij samen op tot minder dan nul, en met het teken omgedraaid klopt het wel. Open de knop Sensoren om het te herstellen. Zolang dit niet klopt, leert Batterijplan je huisverbruik verkeerd.",
     advies: "**Solar reserved for house** in HBC: links wat er nu in HBC staat, rechts het advies van Batterijplan (verwacht huisverbruik op zon na het goedkope laden, afgerond op hele kWh).\n\n- **groen**: staat goed, minder dan 1 kWh verschil.\n- **oranje**: pas het getal in HBC aan naar het advies.\n- **– –**: nog geen advies.",
     modus: "**Live**: Batterijplan zet elk kwartier de Dynamic-standen van HBC.\n\n**Schaduw**: Batterijplan rekent mee en laat zien wat het zou doen, maar verandert niets aan HBC.\n\nAan- en uitzetten doe je met de schakelaar Live bovenaan.",
     leren: "Batterijplan leert per uur van de dag hoeveel je huis gebruikt. Na 7 dagen is het klaar met leren. Daarna leert het glijdend door, zodat het met de seizoenen meegaat.\n\nDe **voorspelling** zegt hoe goed het geleerde verbruik het echte verbruik raakt, per blok van 3 uur:\n- wisselvallig: minder dan 55 %\n- redelijk: 55 % of meer\n- goed: 65 % of meer\n- zeer goed: 75 % of meer\n- uitstekend: 85 % of meer\n\nZolang er nog geen blok van 3 uur gemeten is, staat er: nog aan het meten.",
@@ -1860,7 +2050,7 @@
       const ids = ["switch.batterijplan_live", "sensor.batterijplan_verbruiksprofiel", "sensor.batterijplan_voorspelling", "input_select.house_battery_strategy", "sensor.batterijplan_advies_zon_na_goedkoop_laden", "input_number.house_battery_solar_reserved_for_house", this._pid]
         .concat(REGELS.map((r) => "switch.batterijplan_regel_" + r[0]));
       const pa = (h.states[this._pid] || {}).attributes || {};
-      const sig = ids.map((id) => (h.states[id] || {}).state).join("|") + pa.actie + pa.hbc_actie + pa.komend_kwartier + "|" + pa.versie + LANG + "|" + pa.contract + "|" + JSON.stringify(pa.verkoopreserve || null) + (pa.vast ? pa.vast.prijs_nu + "|" + pa.vast.dal_nu + "|" + pa.vast.strategie : "");
+      const sig = ids.map((id) => (h.states[id] || {}).state).join("|") + pa.actie + pa.hbc_actie + pa.komend_kwartier + "|" + pa.versie + !!pa.teken_fout + LANG + "|" + pa.contract + "|" + JSON.stringify(pa.verkoopreserve || null) + (pa.vast ? pa.vast.prijs_nu + "|" + pa.vast.dal_nu + "|" + pa.vast.strategie : "");
       if (sig !== this._sig) { this._sig = sig; this._render(); }
     }
     getCardSize() { return 5; }
@@ -1897,16 +2087,17 @@
       const kt = Number(pa.komend_kwartier) > 0 ? new Date(Number(pa.komend_kwartier) * 1000) : null;
       const regels = REGELS.map((r) => { const on = st("switch.batterijplan_regel_" + r[0]) !== "off"; return esc(t(r[1])) + " <b style='color:" + (on ? "#66bb6a" : "#ff9800") + "'>" + esc(t(on ? "aan" : "uit")) + "</b>"; }).join(" · ");
       const rij = (icoon, naam, waarde, info) => "<div class='r'>" + icoon + "<span class='n'>" + naam + "</span><span class='w'>" + waarde + "</span>" +
-        "<ha-icon class='i' data-info='" + info + "' icon='mdi:information-outline' title='" + esc(t("Hoe lees je dit?")) + "'></ha-icon></div>";
+        "<span class='i' data-info='" + info + "' role='button' tabindex='0' title='" + esc(t("Hoe lees je dit?")) + "'>(i)</span></div>";
       this.shadowRoot.innerHTML = "<style>" + VCSS +
-        "ha-card{padding:16px 18px 10px}.kop{display:flex;align-items:center;gap:12px}.kop img{height:64px;border-radius:12px}.kop .tt{font-size:20px;font-weight:700}.kop small{font-size:14px;font-weight:600;color:var(--secondary-text-color);margin-left:6px}" +
+        "ha-card{padding:16px 18px 10px}.kop{display:flex;align-items:center;gap:12px}.kop img{height:64px;border-radius:12px}.kop .tt{font-size:20px;font-weight:700}.kop small{font-size:14px;font-weight:600;color:var(--hbp-gedempt,var(--secondary-text-color));margin-left:6px}" +
         ".vraag{font-weight:600;margin:10px 0 6px;font-size:14px}" +
         ".r{display:grid;grid-template-columns:24px minmax(90px,.8fr) minmax(0,1.6fr) 20px;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}" +
-        ".r img{height:22px}.r .n{color:var(--secondary-text-color)}.r .i{--mdc-icon-size:18px}</style>" +
-        "<ha-card><div class='kop'><img class='logo' src='" + esc(this._config.logo) + "' alt='' title='" + esc(t("Seizoen")) + "'><span class='tt'>Batterijplan" + (versie ? "<small>v" + esc(versie) + "</small>" : "") + "</span></div>" +
+        ".r img{height:22px}.r .n{color:var(--hbp-gedempt,var(--secondary-text-color))}.r .i{--mdc-icon-size:18px}</style>" +
+        "<style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card><div class='kop'><img class='logo' src='" + esc(this._config.logo) + "' alt='' title='" + esc(t("Seizoen")) + "'><span class='tt'>Batterijplan" + (versie ? "<small>v" + esc(versie) + "</small>" : "") + "</span></div>" +
         "<div class='vraag'>" + esc(t(vd ? "Wat doet de batterij bij jouw vaste contract?" : "Haalt de batterij meer uit de duurste kwartieren dan HBC alleen?")) + "</div>" +
         rij(ic(live ? "vinkje-cirkel" : "spook"), esc(t("Modus")), live ? "<b>" + esc(t("live")) + "</b> — " + esc(t("stuurt HBC")) : "<b>" + esc(t("schaduw")) + "</b> — " + esc(t("rekent mee, stuurt niet")), "modus") +
         rij(ic(prima ? "vinkje-cirkel" : "zandloper"), esc(t("Verbruik leren")), leren, "leren") +
+        (pa.teken_fout ? rij(ic("spook"), esc(t("Batterijsensor")), "<b style='color:#ff9800'>" + esc(t("meet waarschijnlijk andersom")) + "</b> — " + esc(t("kijk bij de knop Sensoren")), "tekenbat") : "") +
         (vd ? rij(ic(strat === vd.strategie ? "vinkje-cirkel" : "zandloper"), esc(t("HBC-strategie")), vStrat, "hbcvast")
           : rij(ic(dyn ? "vinkje-cirkel" : "zandloper"), esc(t("HBC-strategie")), esc(st("input_select.house_battery_strategy") || "—") + (dyn ? "" : " — " + esc(t("plan wacht tot Dynamic"))), "hbc")) +
         (vd ? rij(ic("kalender-klok"), esc(t("Prijs nu")), vPrijs, "tariefnu") : rij(ic("kalender-klok"), esc(t("Komend kwartier")), kw, "kwartier")) +
@@ -1950,10 +2141,69 @@
   }
 
   // Advies voor HBC: verwacht huisverbruik op zon (instelling "Solar reserved for house") en nachtladen
+  // ---------- the learned house use under the advice ----------
+  // bron: Batterijplan Pro 1.2.2, overgenomen 27-12-2026 (_profiel, _huisDrie, infoVenster): eigen kopie; de gegevens komen uit sensor.batterijplan_verbruiksprofiel en het plan.
+  const PRO_ADV = {
+    nl: {"loc": "nl-NL", "terug": "Terug", "hoeLees": "Hoe lees je dit?", "izProfiel": "Zo heeft Batterijplan je huisverbruik geleerd (W per uur van de dag)", "izGoedNaam": "Goedkope kwartieren (laden van het net)", "izGoedWaarde": "{n} kwartieren, tot {p} ct", "izGoedNul": "geen", "izDuurNaam": "Dure kwartieren (ontladen en terugleveren)", "izDuurWaarde": "{n} kwartieren, vanaf {p} ct", "hvTitel": "Zo verbruikt je huis", "hvDrie": {"dag": "Dag", "avond": "Avond", "nacht": "Nacht"}, "hvNoot": "Gemiddeld huisverbruik per deel van de dag, zonder laadpaal.", "hvOver1": "Gemiddelde over 1 dag.", "hvOverN": "Gemiddelde over {n} dagen.", "iLiveHuisC": "Hier zie je hoeveel stroom je huis gemiddeld per dag gebruikt, zonder de laadpaal: **dag** 07-18, **avond** 18-23 en **nacht** 23-07 uur. Voorbeeld: staat er 3 kWh bij avond, dan heeft je huis tussen zes en elf uur ongeveer 3 kWh nodig.\n\nOnder de tabel staat over hoeveel dagen dit gaat. Hoe meer dagen, hoe beter het klopt. Weet Batterijplan nog te weinig, dan staat er een streepje."},
+    en: {"loc": "en-GB", "terug": "Back", "hoeLees": "How to read this?", "izProfiel": "This is how Batterijplan learned your house use (W per hour of the day)", "izGoedNaam": "Cheap quarters (charging from the grid)", "izGoedWaarde": "{n} quarters, up to {p} ct", "izGoedNul": "none", "izDuurNaam": "Expensive quarters (discharging and feeding in)", "izDuurWaarde": "{n} quarters, from {p} ct", "hvTitel": "How your house uses power", "hvDrie": {"dag": "Day", "avond": "Evening", "nacht": "Night"}, "hvNoot": "Average house use per part of the day, without the EV charger.", "hvOver1": "Average over 1 day.", "hvOverN": "Average over {n} days.", "iLiveHuisC": "Here you see how much power your house uses on average per day, without the charger: **day** 07-18, **evening** 18-23 and **night** 23-07. Example: if it says 3 kWh at evening, your house needs about 3 kWh between six and eleven o'clock.\n\nBelow the table you see how many days this is about. The more days, the better it matches. If Batterijplan still knows too little, there is a dash."},
+    de: {"loc": "de-DE", "terug": "Zurück", "hoeLees": "Wie liest man das?", "izProfiel": "So hat Batterijplan deinen Hausverbrauch gelernt (W je Stunde des Tages)", "izGoedNaam": "Günstige Viertelstunden (Laden aus dem Netz)", "izGoedWaarde": "{n} Viertelstunden, bis {p} ct", "izGoedNul": "keine", "izDuurNaam": "Teure Viertelstunden (Entladen und Einspeisen)", "izDuurWaarde": "{n} Viertelstunden, ab {p} ct", "hvTitel": "So verbraucht dein Haus", "hvDrie": {"dag": "Tag", "avond": "Abend", "nacht": "Nacht"}, "hvNoot": "Durchschnittlicher Hausverbrauch pro Tagesabschnitt, ohne Ladestation.", "hvOver1": "Durchschnitt über 1 Tag.", "hvOverN": "Durchschnitt über {n} Tage.", "iLiveHuisC": "Hier siehst du, wie viel Strom dein Haus im Schnitt am Tag verbraucht, ohne die Ladestation: **Tag** 07-18, **Abend** 18-23 und **Nacht** 23-07 Uhr. Beispiel: stehen bei Abend 3 kWh, braucht dein Haus zwischen sechs und elf Uhr etwa 3 kWh.\n\nUnter der Tabelle steht, um wie viele Tage es geht. Je mehr Tage, desto besser stimmt es. Weiß Batterijplan noch zu wenig, steht dort ein Strich."}
+  };
+  function bpInfoIc(extra, titel) { return '<span class="i" ' + extra + ' title="' + esc(titel) + '" role="button" tabindex="0" style="display:inline-block;flex:none;font-size:13px;font-weight:400;line-height:1.45;letter-spacing:normal;white-space:nowrap;vertical-align:baseline;cursor:pointer;color:#8ab4f8">(i)</span>'; }
+  function bpInfoVenster(t, titel, tekst) {  // the explanation window of the house style (Back, Esc, click outside)
+    var sc = document.createElement('div'); sc.setAttribute('data-infovenster', '1');
+    sc.setAttribute('style', 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;' + RAND);
+    sc.innerHTML = '<style>' + TIK + '</style><div style="width:100%;max-width:560px;max-height:min(85vh,calc(100% - 30px));overflow:auto;border-radius:12px;background:var(--hbp-kaart,var(--card-background-color,#1c1c1c));border:1px solid var(--hbp-lijn,var(--divider-color,rgba(148,163,184,.25)));box-shadow:0 8px 30px rgba(0,0,0,.5);padding:14px 16px;font-size:13px;line-height:1.55;color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1))"><div class="hbp-kop" style="--bt:14px;--bp:14px;--bz:16px;display:flex;align-items:center;gap:10px;margin-bottom:10px"><span class="terug hbp-tik" style="white-space:nowrap;flex:none;cursor:pointer;color:var(--hbp-accent,var(--primary-color,#03a9f4));font-size:13px;padding:2px 10px;border:1px solid var(--hbp-lijn,var(--divider-color,rgba(148,163,184,.25)));border-radius:12px">‹ ' + esc(t.terug) + '</span><b style="font-size:15px">' + esc(titel) + '</b></div><div>' + tekst + '</div></div>';
+    var dicht = function () { sc.remove(); document.removeEventListener('keydown', k); }, k = function (e) { if (e.key === 'Escape') dicht(); };
+    sc.addEventListener('click', function (e) { if (e.target === sc || e.target.classList.contains('terug')) dicht(); });
+    document.addEventListener('keydown', k); document.body.appendChild(sc);  // on the body, above the window it was opened from
+    return sc;
+  }
+  function bpProfiel(t, K, le) {
+      var p = Array.isArray(le.profiel) ? le.profiel : [];
+      if (!p.some(function (x) { return typeof x === 'number'; })) return '';
+      var W = 640, H = 120, L = 34, B = 18, T = 8, mx = Math.max.apply(null, [100].concat(p.filter(function (x) { return typeof x === 'number'; }))), bw = (W - L - 6) / 24, s = '', nu = new Date().getHours(), k;
+      mx = Math.ceil(mx / 100) * 100;
+      for (k = 0; k <= mx; k += Math.max(100, Math.round(mx / 3 / 100) * 100)) s += '<line x1="' + L + '" x2="' + (W - 6) + '" y1="' + (H - B - (H - B - T) * k / mx).toFixed(1) + '" y2="' + (H - B - (H - B - T) * k / mx).toFixed(1) + '" stroke="rgba(148,163,184,.14)" stroke-dasharray="2 4"/><text x="' + (L - 4) + '" y="' + (H - B - (H - B - T) * k / mx + 3).toFixed(1) + '" font-size="9" text-anchor="end" fill="var(--hbp-gedempt,var(--secondary-text-color,#9b9b9b))">' + k + '</text>';
+      p.forEach(function (v, i) {
+        if (typeof v !== 'number') return;
+        var h2 = (H - B - T) * v / mx;
+        s += '<rect x="' + (L + i * bw + 1).toFixed(1) + '" y="' + (H - B - h2).toFixed(1) + '" width="' + (bw - 2).toFixed(1) + '" height="' + h2.toFixed(1) + '" rx="2" fill="' + (i === nu ? K.DOEL : K.BAT) + '" opacity="' + (i === nu ? 1 : 0.75) + '"><title>' + esc(('0' + i).slice(-2) + ':00 · ' + v + ' W') + '</title></rect>';
+        if (i % 3 === 0) s += '<text x="' + (L + i * bw + bw / 2).toFixed(1) + '" y="' + (H - 4) + '" font-size="9" text-anchor="middle" fill="var(--hbp-gedempt,var(--secondary-text-color,#9b9b9b))">' + ('0' + i).slice(-2) + '</text>';
+      });
+      return '<div class="gt">' + esc(t.izProfiel) + '</div><svg viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg>';
+    }
+  function bpHuisDrie(t, le) {  // Day 07-18, Evening 18-23, Night 23-07: one figure per part = the average house use per day in kWh, from the learned hour profile
+      var pr = Array.isArray(le.profiel) ? le.profiel : [], n = Number(le.dagen);
+      var getal = function (x) { return x.toLocaleString(t.loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
+      var ok = function (x) { return typeof x === 'number' && isFinite(x); };
+      if (!pr.some(ok)) return '';
+      var uu = function (h) { return ('0' + h).slice(-2); }, DEEL = [['dag', 7, 18], ['avond', 18, 23], ['nacht', 23, 7]];
+      var rows = DEEL.map(function (d) {
+        var som = 0, goed = true, h = d[1], k;
+        for (k = 0; k < (d[2] - d[1] + 24) % 24; k++) { var w = pr[(h + k) % 24]; if (ok(w)) som += w / 1000; else goed = false; }  // W of an hour = kWh in that hour
+        return '<tr><td>' + esc((t.hvDrie || {})[d[0]] || d[0]) + ' <span class="dt">' + uu(d[1]) + '–' + uu(d[2]) + '</span></td><td style="text-align:right;font-weight:600">' + (goed ? getal(som) + ' kWh' : '–') + '</td></tr>';
+      }).join('');
+      var over = n >= 1 ? ' ' + (n === 1 ? t.hvOver1 : String(t.hvOverN).replace('{n}', String(Math.round(n)))) : '';
+      return '<div class="gt">' + esc(t.hvTitel) + ' ' + bpInfoIc('data-i="iLiveHuisC"', t.hoeLees) + '</div><table class="ht">' + rows + '</table><div class="w">' + esc(t.hvNoot) + '<span class="dt">' + esc(over) + '</span></div>';
+    }
+  function bpAdviesDeel(kaart) {
+    if (!kaart._hass || !kaart._body) return;
+    var H = kaart._hass.states || {}, v = H['sensor.batterijplan_verbruiksprofiel'], a = (v || {}).attributes || {}, t = PRO_ADV[LANG] || PRO_ADV.nl;
+    var le = { profiel: a.uur, dagen: a.dagen }, K = { DOEL: '#8B5CF6', BAT: '#66bb6a', LAAD: '#06B6D4' }, pts = ((H['sensor.batterijplan'] || {}).attributes || {}).punten || [];
+    var g = function (x) { return Number(x).toLocaleString(t.loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }, vul = function (s, o) { return s.replace(/\{(\w+)\}/g, function (m, k) { return o[k]; }); };
+    var pr = function (f) { return pts.filter(f).map(function (q) { return Number(q[1]); }); }, L = pr(function (q) { return q[5] === 'L'; }), O = pr(function (q) { return q[5] === 'O' || q[5] === 'V'; });
+    var rj = function (n, w) { return '<div class="rj"><div class="n">' + esc(n) + '</div><div class="v">' + esc(w) + '</div></div>'; };
+    var el = document.createElement('div'); el.className = 'proadv';
+    el.innerHTML = '<style>.proadv svg{width:100%;height:auto;display:block}.proadv .gt{font-size:13px;font-weight:600;color:var(--hbp-tekst,var(--primary-text-color));margin:16px 0 4px}.proadv .rj{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.8fr);gap:2px 14px;padding:8px 0;border-top:1px solid var(--hbp-lijn,var(--divider-color));font-size:14px}.proadv .rj .v{text-align:right;font-weight:600}.proadv .w,.proadv .dt{font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color))}.proadv .w{margin-top:10px}.proadv table{width:100%;font-size:12px;margin:0}.proadv td{padding:4px 5px;border-bottom:1px solid rgba(148,163,184,.15)}</style>' +
+      bpProfiel(t, K, le) + '<div style="height:8px"></div>' + rj(t.izGoedNaam, L.length ? vul(t.izGoedWaarde, { n: L.length, p: g(Math.max.apply(null, L)) }) : t.izGoedNul) + rj(t.izDuurNaam, O.length ? vul(t.izDuurWaarde, { n: O.length, p: g(Math.min.apply(null, O)) }) : t.izGoedNul) + bpHuisDrie(t, le);
+    kaart._body.appendChild(el);
+    el.querySelectorAll('[data-i]').forEach(function (b) { b.addEventListener('click', function () { bpInfoVenster(t, t.hoeLees, String(t[b.dataset.i]).split('\n\n').map(function (p) { return '<p>' + esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</p>'; }).join('')); }); });
+  }
   class BpAdvies extends BpBase {
     static getStubConfig() { return { title: "Advies voor HBC", icon: "batterijplan:schuifregelaars" }; }
     getGridOptions() { return { columns: 12, rows: "auto" }; }
-    _render() {
+    _render() { this._tabel(); bpAdviesDeel(this); }
+    _tabel() {
       if (!this._hass) return;
       this._shell();
       const S = this._hass.states, ad = S["sensor.batterijplan_advies_zon_na_goedkoop_laden"] || { state: null, attributes: {} };
@@ -1987,32 +2237,32 @@
         else if (heeft && verschil && Number(h.besparing) > 0) reden = t("De laatste 7 dagen opnieuw doorgerekend: {x} goedkoper dan nu.").replace("{x}", eur(h.besparing));
         else if (heeft && !verschil && r.adv === r.nu) reden = t("Past het best bij de laatste 7 dagen.");
         if (heeft && !verschil && r.adv !== r.nu) reden = t("Advies wijkt minder dan {x} af: Batterijplan laat het zoals het is.").replace("{x}", r.thrTxt);
-        return "<div style='display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.7fr) minmax(0,.9fr);gap:4px 10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--divider-color);font-size:14px'>" +
-          "<div>" + esc(r.naam) + "<div style='font-size:11px;color:var(--secondary-text-color)'>HBC: " + esc(r.hbc) + "</div></div>" +
-          "<div style='text-align:right'><span style='font-size:11px;color:var(--secondary-text-color)'>" + esc(t("nu")) + "</span> <b>" + (nuOk ? esc(txt(r, r.nu)) : "—") + "</b></div>" +
-          "<div style='text-align:right'><span style='font-size:11px;color:var(--secondary-text-color)'>" + esc(t("advies")) + "</span> <b" + (verschil ? " style='color:#ff9800'" : "") + ">" + (heeft ? esc(txt(r, r.adv)) : "– –") + "</b>" +
+        return "<div style='display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.7fr) minmax(0,.9fr);gap:4px 10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--hbp-lijn,var(--divider-color));font-size:14px'>" +
+          "<div>" + esc(r.naam) + "<div style='font-size:11px;color:var(--hbp-gedempt,var(--secondary-text-color))'>HBC: " + esc(r.hbc) + "</div></div>" +
+          "<div style='text-align:right'><span style='font-size:11px;color:var(--hbp-gedempt,var(--secondary-text-color))'>" + esc(t("nu")) + "</span> <b>" + (nuOk ? esc(txt(r, r.nu)) : "—") + "</b></div>" +
+          "<div style='text-align:right'><span style='font-size:11px;color:var(--hbp-gedempt,var(--secondary-text-color))'>" + esc(t("advies")) + "</span> <b" + (verschil ? " style='color:#ff9800'" : "") + ">" + (heeft ? esc(txt(r, r.adv)) : "– –") + "</b>" +
           (verschil ? " <span title='" + esc(t("Hier is iets te doen")) + "' style='display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff9800;vertical-align:middle'></span>" : "") + "</div>" +
-          (reden ? "<div style='grid-column:1/-1;font-size:12px;color:var(--secondary-text-color)'>" + esc(reden) + "</div>" : "") + "</div>";
+          (reden ? "<div style='grid-column:1/-1;font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color))'>" + esc(reden) + "</div>" : "") + "</div>";
       }).join("");
       let kop = "";
-      if (lerend) kop = "<div style='font-size:15px;color:var(--secondary-text-color)'>" + esc(t("Wacht op het leren")) + "</div><div style='font-size:12px;color:var(--secondary-text-color);margin-top:2px'>" + esc(t("Batterijplan leert eerst 7 dagen je verbruik (Verbruik leren). Daarna meet het 7 dagen hoeveel zon je huis gebruikt, en dan komt het eerste advies.")) + "</div>";
+      if (lerend) kop = "<div style='font-size:15px;color:var(--hbp-gedempt,var(--secondary-text-color))'>" + esc(t("Wacht op het leren")) + "</div><div style='font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color));margin-top:2px'>" + esc(t("Batterijplan leert eerst 7 dagen je verbruik (Verbruik leren). Daarna meet het 7 dagen hoeveel zon je huis gebruikt, en dan komt het eerste advies.")) + "</div>";
       else if (h.status === "geen_zon") kop = "<div style='font-size:13px;color:#ff9800'>" + esc(t("Zonnesensor ontbreekt: kies die bij Sensoren, anders kan er niet worden doorgerekend.")) + "</div>";
       else if (h.status === "niet_beschikbaar") kop = "<div style='font-size:13px;color:#ff9800'>" + esc(t("Advies nog niet te berekenen: de gegevens van HBC of de batterijcapaciteit ontbreken.")) + "</div>";
       else if (meten) {
         const dag = Number(h.dag) || 1, klaar = Number(h.dagen) || 0;
-        kop = "<div style='font-size:15px;color:var(--secondary-text-color)'>" + esc(t("Nog aan het meten: dag {x} van 7").replace("{x}", dag)) + "</div>" +
-          "<div style='display:flex;gap:4px;margin-top:8px'>" + Array.from({ length: 7 }, (_, k) => "<span style='flex:1;height:6px;border-radius:3px;background:" + (k < klaar ? "#06B6D4" : "var(--divider-color)") + "'></span>").join("") + "</div>" +
-          "<div style='font-size:12px;color:var(--secondary-text-color);margin-top:6px'>" + esc(t("Batterijplan bewaart per kwartier de prijs, je huisverbruik en je zon. Na 7 volle dagen rekent het die opnieuw door en komt het advies. Tot die tijd verandert er niets.")) + "</div>";
+        kop = "<div style='font-size:15px;color:var(--hbp-gedempt,var(--secondary-text-color))'>" + esc(t("Nog aan het meten: dag {x} van 7").replace("{x}", dag)) + "</div>" +
+          "<div style='display:flex;gap:4px;margin-top:8px'>" + Array.from({ length: 7 }, (_, k) => "<span style='flex:1;height:6px;border-radius:3px;background:" + (k < klaar ? "#06B6D4" : "var(--hbp-lijn,var(--divider-color))") + "'></span>").join("") + "</div>" +
+          "<div style='font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color));margin-top:6px'>" + esc(t("Batterijplan bewaart per kwartier de prijs, je huisverbruik en je zon. Na 7 volle dagen rekent het die opnieuw door en komt het advies. Tot die tijd verandert er niets.")) + "</div>";
       } else if (h.berekend) {
         const d = new Date(h.berekend);
-        kop = "<div style='font-size:12px;color:var(--secondary-text-color)'>" + esc(t("Berekend op") + " " + (Number.isNaN(d.getTime()) ? h.berekend : d.toLocaleString(LOC[LANG] || "nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) +
+        kop = "<div style='font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color))'>" + esc(t("Berekend op") + " " + (Number.isNaN(d.getTime()) ? h.berekend : d.toLocaleString(LOC[LANG] || "nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) +
           (Number.isFinite(Number(h.duur_s)) ? " · " + t("duurde") + " " + nl(Number(h.duur_s), 1) + " s" : "")) + "</div>";
       }
       const blo = String(pa.bijladen).toLowerCase() === "true", nk = blo ? (Number(pa.nachtladen_kwh) || 0) : 0, nkw = blo ? arr(pa.bijladen_kwartieren) : [];
       const nacht = nk > 0 ? "<div style='font-size:13px;margin-top:8px'>" + esc(t("Bijladen van het net:") + " " + nl(nk, 1) + " kWh" + (nkw.length ? " " + t("om") + " " + nkw[0] : "")) + "</div>" : "";
-      const sw = "<div style='display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--divider-color)'>" +
-        "<div style='flex:1;font-size:14px'>" + esc(t("HBC-instellingen automatisch")) + "<div style='font-size:12px;color:var(--secondary-text-color)'>" + esc(auto ? t("Aan: Batterijplan zet de waarden zelf in HBC, alleen als het verschil minstens 1 uur of 1 kWh is. Jouw eigen waarden worden onthouden en komen exact terug als je dit uitzet. Elke wijziging staat in het logboek.") : t("Uit: Batterijplan verandert niets in HBC. Je ziet hierboven alleen het advies.")) + "</div></div>" +
-        "<button data-auto style='cursor:pointer;font:inherit;font-size:13px;padding:5px 16px;border-radius:999px;border:1px solid " + (auto ? "#66bb6a" : "var(--divider-color)") + ";background:" + (auto ? "rgba(102,187,106,0.15)" : "var(--secondary-background-color)") + ";color:var(--primary-text-color)'>" + esc(auto ? t("aan") : t("uit")) + "</button></div>";
+      const sw = "<div style='display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--hbp-lijn,var(--divider-color))'>" +
+        "<div style='flex:1;font-size:14px'>" + esc(t("HBC-instellingen automatisch")) + "<div style='font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color))'>" + esc(auto ? t("Aan: Batterijplan zet de waarden zelf in HBC, alleen als het verschil minstens 1 uur of 1 kWh is. Jouw eigen waarden worden onthouden en komen exact terug als je dit uitzet. Elke wijziging staat in het logboek.") : t("Uit: Batterijplan verandert niets in HBC. Je ziet hierboven alleen het advies.")) + "</div></div>" +
+        "<button data-auto style='cursor:pointer;font:inherit;font-size:13px;padding:5px 16px;border-radius:999px;border:1px solid " + (auto ? "#66bb6a" : "var(--hbp-lijn,var(--divider-color))") + ";background:" + (auto ? "rgba(102,187,106,0.15)" : "var(--hbp-vlak,var(--secondary-background-color))") + ";color:var(--hbp-tekst,var(--primary-text-color))'>" + esc(auto ? t("aan") : t("uit")) + "</button></div>";
       this._body.innerHTML = kop + (kop ? "<div style='height:6px'></div>" : "") + rhtml + nacht + sw;
       const knop = this._body.querySelector("[data-auto]");
       if (knop) knop.addEventListener("click", () => this._hass.callService("switch", auto ? "turn_off" : "turn_on", { entity_id: "switch.batterijplan_hbc_auto" }));
@@ -2042,11 +2292,11 @@
     if (lerend || n < 7 || gem == null) {
       // zeg precies waar het advies nog op wacht
       const nuIng = Number.isFinite(ing) ? " " + t("Nu ingesteld:") + " " + nl(ing, 1) + " kWh." : "";
-      if (lerend) return { stand: "meten", dagen: 0, kop: t("Wacht op het leren"), kleur: "var(--secondary-text-color)",
+      if (lerend) return { stand: "meten", dagen: 0, kop: t("Wacht op het leren"), kleur: "var(--hbp-gedempt,var(--secondary-text-color))",
         sub: t("Batterijplan leert eerst 7 dagen je verbruik (Verbruik leren). Daarna meet het 7 dagen hoeveel zon je huis gebruikt, en dan komt het eerste advies.") + nuIng };
-      if (!n && ADV.bezig) return { stand: "meten", dagen: 0, kop: t("Gegevens ophalen…"), kleur: "var(--secondary-text-color)", sub: nuIng.trim() };
+      if (!n && ADV.bezig) return { stand: "meten", dagen: 0, kop: t("Gegevens ophalen…"), kleur: "var(--hbp-gedempt,var(--secondary-text-color))", sub: nuIng.trim() };
       const rest = Math.max(1, 7 - n), dd = new Date(Date.now() + rest * 86400000);
-      return { stand: "meten", dagen: n, kop: t("Nog aan het meten:") + " " + n + " " + t("van 7 dagen"), kleur: "var(--secondary-text-color)",
+      return { stand: "meten", dagen: n, kop: t("Nog aan het meten:") + " " + n + " " + t("van 7 dagen"), kleur: "var(--hbp-gedempt,var(--secondary-text-color))",
         sub: t("Wacht op 7 dagen meting van hoeveel zon je huis gebruikt na het goedkope laden. Eerste advies rond") + " " + (DAGEN[LANG] || DAGEN.nl)[dd.getDay()] + " " + dd.getDate() + " " + (MAANDEN[LANG] || MAANDEN.nl)[dd.getMonth()] + "." + nuIng };
     }
     const naar = Math.floor(gem + 0.5);
@@ -2066,4 +2316,4 @@
   window.customCards.push({ type: "batterijplan-opbrengst", name: "Batterijplan - earnings" },
     { type: "batterijplan-knoppen", name: "Batterijplan - buttons with windows" }, { type: "batterijplan-velden", name: "Batterijplan - input fields" },
     { type: "batterijplan-status", name: "Batterijplan - status" }, { type: "batterijplan-rapport", name: "Batterijplan - report" });
-})();
+});

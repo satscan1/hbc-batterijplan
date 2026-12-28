@@ -4,13 +4,20 @@
 //   batterijplan-regel-card      statusregel (modus, strategie, voorspelling, komend kwartier)
 //   batterijplan-spaarlijn-card  besparing vandaag als lijn: doorgetrokken tot nu, gestippeld tot 24:00
 //   batterijplan-dagen-card      opbrengst per dag: label, trend, bedrag; vandaag (verwacht) bovenaan, nieuw naar oud
-(function () {
+// Home Assistant swaps the browser's list of elements for its own while it starts. A card that was put in the list before that is lost: "Configuration error". So wait until Home Assistant itself is there (at most 20 s).
+// bron: EV-Control Pro, hesc-cards.js (the whole file waits) and hesc-v4-tegelkaart.js (wakker), overgenomen 27-12-2026
+((boot) => {
+  const er = () => typeof document === "undefined" || !document.querySelector || !document.querySelector("home-assistant") || !!window.customElements.get("home-assistant");
+  if (er()) { boot(); return; }
+  let n = 0;
+  const t = setInterval(() => { if (er() || ++n > 400) { clearInterval(t); boot(); } }, 50);
+})(function () {
   var TXT = {
     nl: { loc: 'nl-NL', live: 'Live', schaduw: 'Schaduw', strat: 'HBC', voorsp: 'voorspelling', kw: 'Kwartier', zelfde: 'hetzelfde als HBC', zou: 'HBC zou', nu: 'Nu', dag: 'Dag', trend: 'Trend', opl: 'Opgeleverd', vandaag: 'Vandaag', verwacht: 'verwacht', alb: 'al bespaard', gem: 'Gemiddeld per dag', beste: 'Beste dag', leg: '▲ meer dan de dag ervoor · ▼ minder · = ongeveer gelijk (±10 %)', titelL: 'Besparing vandaag', legL: 'doorgetrokken = al bespaard · gestippeld = verwacht', titelV: 'Waarde van de batterij vandaag', legV: 'doorgetrokken = tot nu, tegen jouw prijzen', geen: 'Nog geen gegevens', wacht: 'Wacht op het plan', act: { L: 'laden van het net', O: 'ontladen', H: 'vasthouden', V: 'terugleveren', Z: 'zon / niets' } },
     en: { loc: 'en-GB', live: 'Live', schaduw: 'Shadow', strat: 'HBC', voorsp: 'forecast', kw: 'Quarter', zelfde: 'same as HBC', zou: 'HBC would', nu: 'Now', dag: 'Day', trend: 'Trend', opl: 'Earned', vandaag: 'Today', verwacht: 'expected', alb: 'saved so far', gem: 'Average per day', beste: 'Best day', leg: '▲ more than the day before · ▼ less · = about the same (±10 %)', titelL: 'Savings today', legL: 'solid = saved so far · dashed = expected', titelV: 'Value of the battery today', legV: 'solid = until now, at your prices', geen: 'No data yet', wacht: 'Waiting for the plan', act: { L: 'charge from grid', O: 'discharge', H: 'hold', V: 'feed in', Z: 'solar / nothing' } },
     de: { loc: 'de-DE', live: 'Live', schaduw: 'Schatten', strat: 'HBC', voorsp: 'Prognose', kw: 'Viertelstunde', zelfde: 'wie HBC', zou: 'HBC würde', nu: 'Jetzt', dag: 'Tag', trend: 'Trend', opl: 'Ertrag', vandaag: 'Heute', verwacht: 'erwartet', alb: 'bisher gespart', gem: 'Durchschnitt pro Tag', beste: 'Bester Tag', leg: '▲ mehr als am Vortag · ▼ weniger · = ungefähr gleich (±10 %)', titelL: 'Ersparnis heute', legL: 'durchgezogen = bisher gespart · gestrichelt = erwartet', titelV: 'Wert der Batterie heute', legV: 'durchgezogen = bis jetzt, zu deinen Preisen', geen: 'Noch keine Daten', wacht: 'Warte auf den Plan', act: { L: 'aus dem Netz laden', O: 'entladen', H: 'halten', V: 'einspeisen', Z: 'Solar / nichts' } }
   };
-  var GROEN = '#1dab52', ORANJE = '#f59e0b', GRIJS = 'var(--secondary-text-color)';
+  var GROEN = '#66bb6a', ORANJE = '#ff9800', GRIJS = 'var(--hbp-gedempt,var(--secondary-text-color))';
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tx(c) { return TXT[(c && c.taal) || window.__bpLang || 'nl'] || TXT.nl; }
   function num(v, t, n) { return Math.abs(v).toLocaleString(t.loc, { minimumFractionDigits: n, maximumFractionDigits: n }); }
@@ -104,7 +111,7 @@
         var pa = t.act[p[5]] || p[5], ha = t.act[p[3]] || p[3];
         l2 = esc(t.kw) + ' ' + uur(Number(p[0]) * 1000) + ' (' + num(Number(p[1]), t, 1) + ' ct): <b style="color:#14b8d4">' + esc(pa) + '</b> — ' + (p[5] === p[3] ? esc(t.zelfde) : esc(t.zou) + ' <span style="color:#e6b800">' + esc(ha) + '</span>') + '.';
       }
-      this.shadowRoot.innerHTML = '<style>ha-card{padding:10px 14px}.a{font-size:14px;color:var(--primary-text-color)}.b{font-size:13px;color:var(--secondary-text-color);margin-top:4px}.d{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}</style><ha-card><div class="a">' + l1 + '</div><div class="b">' + l2 + '</div></ha-card>';
+      this.shadowRoot.innerHTML = '<style>ha-card{padding:10px 14px}.a{font-size:14px;color:var(--hbp-tekst,var(--primary-text-color))}.b{font-size:13px;color:var(--hbp-gedempt,var(--secondary-text-color));margin-top:4px}.d{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}</style><style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card><div class="a">' + l1 + '</div><div class="b">' + l2 + '</div></ha-card>';
     }
   }
 
@@ -119,13 +126,13 @@
       if (c.bespaard !== null) real.push([now, c.bespaard]);
       var exp = []; if (c.bespaard !== null && c.exp.length) { exp.push([now, c.bespaard]); c.exp.forEach(function (p) { if (p[0] > now) exp.push([p[0], c.bespaard + p[1]]); }); }
       var all = real.concat(exp).map(function (p) { return p[1]; });
-      if (!all.length) { this.shadowRoot.innerHTML = '<ha-card style="padding:12px 14px">' + esc(t.geen) + '</ha-card>'; return; }
+      if (!all.length) { this.shadowRoot.innerHTML = '<style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card style="padding:12px 14px">' + esc(t.geen) + '</ha-card>'; return; }
       var W = 700, H = 250, L = 52, R = 14, T = 16, B = 28;
       var ymin = Math.min(0, Math.min.apply(null, all)), ymax = Math.max(0.1, Math.max.apply(null, all)); ymax = ymax + (ymax - ymin) * 0.08;
       var st = mooiStap((ymax - ymin) / 1);
       var X = function (ms) { return L + (ms - D0) / DAG * (W - L - R); }, Y = function (v) { return T + (ymax - v) / (ymax - ymin) * (H - T - B); };
       var g = '';
-      for (var v = Math.ceil(ymin / st) * st; v <= ymax + 1e-9; v += st) { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="var(--divider-color,#444)" stroke-dasharray="2 4" opacity=".7"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="' + GRIJS + '">' + (v < -1e-9 ? '– ' : '') + '€ ' + num(v, t, 2) + '</text>'; }
+      for (var v = Math.ceil(ymin / st) * st; v <= ymax + 1e-9; v += st) { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="var(--hbp-lijn,var(--divider-color,#444))" stroke-dasharray="2 4" opacity=".7"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="' + GRIJS + '">' + (v < -1e-9 ? '– ' : '') + '€ ' + num(v, t, 2) + '</text>'; }
       for (var uurT = 0; uurT <= 24; uurT += 6) { g += '<text x="' + X(D0 + uurT * 3600000).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="' + GRIJS + '">' + ('0' + uurT).slice(-2) + ':00</text>'; }
       var pad = function (a) { return a.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join(' '); };
       var area = real.length > 1 ? pad(real) + ' L' + X(real[real.length - 1][0]).toFixed(1) + ' ' + Y(0).toFixed(1) + ' L' + X(D0).toFixed(1) + ' ' + Y(0).toFixed(1) + ' Z' : '';
@@ -137,7 +144,7 @@
         '<line x1="' + X(now).toFixed(1) + '" x2="' + X(now).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#14b8d4" stroke-width="1.5"/>' +
         '<text x="' + (X(now) + 4).toFixed(1) + '" y="' + (T + 10) + '" font-size="11" fill="#14b8d4">' + esc(t.nu) + '</text>' +
         (c.tot !== null ? '<text x="' + (W - R - 2) + '" y="' + (Y(c.bespaard + c.rest) - 8).toFixed(1) + '" text-anchor="end" font-size="13" font-weight="600" fill="' + geld(c.tot, t).kl + '">' + esc(geld(c.tot, t).tx) + '</text>' : '') + '</svg>';
-      this.shadowRoot.innerHTML = '<style>ha-card{padding:12px 14px}.k{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap}.tt{font-size:16px;font-weight:600;color:var(--primary-text-color)}.s{font-size:12px;color:var(--secondary-text-color)}</style><ha-card><div class="k"><span class="tt">' + esc(c.vast ? t.titelV : t.titelL) + '</span><span class="s">' + esc(c.vast ? t.legV : t.legL) + '</span></div>' + svg + '</ha-card>';
+      this.shadowRoot.innerHTML = '<style>ha-card{padding:12px 14px}.k{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap}.tt{font-size:16px;font-weight:600;color:var(--hbp-tekst,var(--primary-text-color))}.s{font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color))}</style><style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card><div class="k"><span class="tt">' + esc(c.vast ? t.titelV : t.titelL) + '</span><span class="s">' + esc(c.vast ? t.legV : t.legL) + '</span></div>' + svg + '</ha-card>';
     }
   }
 
@@ -149,7 +156,7 @@
       if (c.tot !== null) rows.push({ lab: t.vandaag + ' (' + t.verwacht + ')', sub: t.alb + ' ' + geld(c.bespaard, t).tx, v: c.tot, nu: true });
       else if (c.vast && c.bespaard !== null) rows.push({ lab: t.vandaag, v: c.bespaard, nu: true });  // Fixed contract: no expectation, today so far
       (DATA.dagen || []).slice().sort(function (p, q) { return q.d - p.d; }).forEach(function (x) { rows.push({ lab: x.d.toLocaleDateString(t.loc, { weekday: 'short', day: 'numeric', month: 'numeric' }), v: x.v }); });
-      if (!rows.length) { this.shadowRoot.innerHTML = '<ha-card style="padding:12px 14px">' + esc(t.geen) + '</ha-card>'; return; }
+      if (!rows.length) { this.shadowRoot.innerHTML = '<style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card style="padding:12px 14px">' + esc(t.geen) + '</ha-card>'; return; }
       var mx = Math.max.apply(null, rows.slice(0, 8).map(function (r) { return Math.abs(r.v); }).concat([0.01]));
       var voorbij = rows.filter(function (r) { return !r.nu; }).slice(0, 7), gem = voorbij.length ? voorbij.reduce(function (s, r) { return s + r.v; }, 0) / voorbij.length : null;
       var best = voorbij.length ? voorbij.reduce(function (m, r) { return r.v > m.v ? r : m; }, voorbij[0]) : null;
@@ -161,11 +168,11 @@
         tr += '<tr' + (r.nu ? ' class="nu"' : '') + '><td class="l">' + esc(r.lab) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</td><td class="tr" style="color:' + kl + '">' + gl + '</td><td class="v" style="color:' + g.kl + '">' + esc(g.tx) + '</td><td class="bb"><i style="width:' + Math.round(Math.abs(r.v) / mx * 100) + '%;background:' + (r.v < -0.005 ? ORANJE : GROEN) + (r.nu ? ';opacity:.55' : '') + '"></i></td></tr>';
       });
       var kop = (gem !== null ? '<span>' + esc(t.gem) + ': <b style="color:' + geld(gem, t).kl + '">' + esc(geld(gem, t).tx) + '</b></span>' : '') + (best ? '<span>' + esc(t.beste) + ': <b style="color:' + geld(best.v, t).kl + '">' + esc(geld(best.v, t).tx) + '</b> (' + esc(best.lab) + ')</span>' : '');
-      this.shadowRoot.innerHTML = '<style>ha-card{padding:12px 14px}.kp{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:13px;color:var(--secondary-text-color);margin-bottom:6px}table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:12px;font-weight:500;color:var(--secondary-text-color);text-align:left;padding:4px 6px}td{padding:6px;border-top:1px solid var(--divider-color,#333)}td.l{color:var(--primary-text-color);white-space:nowrap}td.l small{display:block;font-size:11px;color:var(--secondary-text-color)}td.tr{width:38px;text-align:center}td.v{text-align:right;white-space:nowrap;font-weight:600}td.bb{width:30%;min-width:60px}td.bb i{display:block;height:6px;border-radius:3px}tr.nu td{border-top:none}.lg{font-size:11px;color:var(--secondary-text-color);margin-top:8px}</style><ha-card><div class="kp">' + kop + '</div><table><tr><th>' + esc(t.dag) + '</th><th style="text-align:center">' + esc(t.trend) + '</th><th style="text-align:right">' + esc(t.opl) + '</th><th></th></tr>' + tr + '</table><div class="lg">' + esc(t.leg) + '</div></ha-card>';
+      this.shadowRoot.innerHTML = '<style>ha-card{padding:12px 14px}.kp{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:13px;color:var(--hbp-gedempt,var(--secondary-text-color));margin-bottom:6px}table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:12px;font-weight:500;color:var(--hbp-gedempt,var(--secondary-text-color));text-align:left;padding:4px 6px}td{padding:6px;border-top:1px solid var(--hbp-lijn,var(--divider-color,#333))}td.l{color:var(--hbp-tekst,var(--primary-text-color));white-space:nowrap}td.l small{display:block;font-size:11px;color:var(--hbp-gedempt,var(--secondary-text-color))}td.tr{width:38px;text-align:center}td.v{text-align:right;white-space:nowrap;font-weight:600}td.bb{width:30%;min-width:60px}td.bb i{display:block;height:6px;border-radius:3px}tr.nu td{border-top:none}.lg{font-size:11px;color:var(--hbp-gedempt,var(--secondary-text-color));margin-top:8px}</style><style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card><div class="kp">' + kop + '</div><table><tr><th>' + esc(t.dag) + '</th><th style="text-align:center">' + esc(t.trend) + '</th><th style="text-align:right">' + esc(t.opl) + '</th><th></th></tr>' + tr + '</table><div class="lg">' + esc(t.leg) + '</div></ha-card>';
     }
   }
   [['batterijplan-regel-card', Regel, 'Batterijplan statusregel'], ['batterijplan-spaarlijn-card', Spaar, 'Batterijplan besparing vandaag'], ['batterijplan-dagen-card', Dagen, 'Batterijplan opbrengst per dag']].forEach(function (x) {
     if (!customElements.get(x[0])) customElements.define(x[0], x[1]);
     window.customCards = window.customCards || []; window.customCards.push({ type: x[0], name: x[2], description: 'Proefkaart compact hoofdscherm' });
   });
-})();
+});

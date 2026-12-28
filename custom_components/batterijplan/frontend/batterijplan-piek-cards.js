@@ -7,7 +7,14 @@
 //   custom:batterijplan-kwartier  "Lopend kwartier": gemiddelde tot nu, nog toegestaan, ingestelde HBC-grens.
 //                                 Bron: sensor.batterijplan_kwartier.
 // Config: taal: nl|en|de (standaard: taal van het profiel). De kaarten rekenen niets: alles komt uit de sensoren.
-(function () {
+// Home Assistant swaps the browser's list of elements for its own while it starts. A card that was put in the list before that is lost: "Configuration error". So wait until Home Assistant itself is there (at most 20 s).
+// bron: EV-Control Pro, hesc-cards.js (the whole file waits) and hesc-v4-tegelkaart.js (wakker), overgenomen 27-12-2026
+((boot) => {
+  const er = () => typeof document === "undefined" || !document.querySelector || !document.querySelector("home-assistant") || !!window.customElements.get("home-assistant");
+  if (er()) { boot(); return; }
+  let n = 0;
+  const t = setInterval(() => { if (er() || ++n > 400) { clearInterval(t); boot(); } }, 50);
+})(function () {
   var TXT = {
     nl: { piekTitel: 'Piek deze maand', piekSub: 'Hoogste kwartierpiek per dag, met de doelgrens van Batterijplan',
       kwTitel: 'Lopend kwartier', kwSub: 'Wat dit kwartier al is afgenomen en wat nog mag',
@@ -15,6 +22,7 @@
       leeg: 'Nog geen kwartieren gemeten. Na het eerste volle kwartier verschijnt hier de piek.',
       lijn: 'Hoogste kwartier van de dag', grens: 'Doelgrens', kw: 'kW',
       maanden: 'Maandpieken, laatste 12 maanden', hMaand: 'Maand', hPiek: 'Piek', hVoork: 'Met batterij', hMet: 'Met batterij', hZonder: 'Zonder batterij', hBesp: 'Besparing', lz: 'Hoogste kwartier zonder batterij', lopend: 'lopend',
+      maand1: 'maand', maand2: 'maanden',
       fl: 'Gemiddelde dat Fluvius rekent (laatste 12 maandpieken, elke maand minstens {min} kW): met batterij {g} kW; zonder batterij {z} kW (over {nz} {mnd}).',
       fl2: 'Met batterij is dat ongeveer € {k} per jaar capaciteitstarief. De batterij scheelt ongeveer € {b} per jaar (verschil in kW × € {t} per kW per jaar).',
       uitleg: 'Maandpiek = het hoogste kwartiergemiddelde van je netafname in die maand. Zonder batterij = netafname + ontladen − laden, met dezelfde kwartierberekening. Besparing per maand = verschil in kW × tarief / 12; beide pieken tellen minstens 2,5 kW. ▲ = hoger dan de maand ervoor, ▼ = lager.',
@@ -28,6 +36,7 @@
       leeg: 'No quarters measured yet. The peak appears after the first full quarter.',
       lijn: 'Highest quarter of the day', grens: 'Target limit', kw: 'kW',
       maanden: 'Monthly peaks, last 12 months', hMaand: 'Month', hPiek: 'Peak', hVoork: 'With battery', hMet: 'With battery', hZonder: 'Without battery', hBesp: 'Saving', lz: 'Highest quarter without battery', lopend: 'running',
+      maand1: 'month', maand2: 'months',
       fl: 'Average Fluvius calculates (last 12 monthly peaks, each month at least {min} kW): with battery {g} kW; without battery {z} kW (over {nz} {mnd}).',
       fl2: 'With the battery that is about € {k} per year capacity tariff. The battery saves about € {b} per year (difference in kW × € {t} per kW per year).',
       uitleg: 'Monthly peak = the highest quarter-hour average of your grid import in that month. Without battery = grid import + discharge − charge, with the same quarter calculation. Saving per month = difference in kW × tariff / 12; both peaks count at least 2.5 kW. ▲ = higher than the month before, ▼ = lower.',
@@ -41,6 +50,7 @@
       leeg: 'Noch keine Viertelstunden gemessen. Nach der ersten vollen Viertelstunde erscheint hier die Spitze.',
       lijn: 'Höchste Viertelstunde des Tages', grens: 'Zielgrenze', kw: 'kW',
       maanden: 'Monatsspitzen, letzte 12 Monate', hMaand: 'Monat', hPiek: 'Spitze', hVoork: 'Mit Batterie', hMet: 'Mit Batterie', hZonder: 'Ohne Batterie', hBesp: 'Ersparnis', lz: 'Höchste Viertelstunde ohne Batterie', lopend: 'laufend',
+      maand1: 'Monat', maand2: 'Monate',
       fl: 'Durchschnitt, den Fluvius rechnet (letzte 12 Monatsspitzen, jeder Monat mindestens {min} kW): mit Batterie {g} kW; ohne Batterie {z} kW (über {nz} {mnd}).',
       fl2: 'Mit Batterie sind das etwa € {k} pro Jahr Kapazitätstarif. Die Batterie spart etwa € {b} pro Jahr (Unterschied in kW × € {t} pro kW und Jahr).',
       uitleg: 'Monatsspitze = der höchste Viertelstundenmittelwert deines Netzbezugs in diesem Monat. Ohne Batterie = Netzbezug + Entladen − Laden, mit derselben Viertelstundenberechnung. Ersparnis pro Monat = Unterschied in kW × Tarif / 12; beide Spitzen zählen mindestens 2,5 kW. ▲ = höher als der Monat davor, ▼ = niedriger.',
@@ -51,24 +61,24 @@
   };
   // Kleuren zoals de capaciteitskaart: paars = wat nodig is/was, geel = grens, groen = ruimte
   var PAARS = '#8B5CF6', GEEL = '#F59E0B', GROEN = '#22C55E', ROOD = '#EF4444';
-  var CSS = ':host{display:block}.kop{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}' +
-    '.titel{font-size:18px;font-weight:600;color:var(--primary-text-color,#fff)}' +
-    '.exp{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#f59e0b;border:1px solid #f59e0b;border-radius:10px;padding:1px 8px}' +
-    '.sub{font-size:12.5px;color:var(--secondary-text-color,#9ca3af);margin:2px 0 8px}' +
-    '.leg{display:flex;gap:16px;font-size:12px;color:var(--secondary-text-color,#9ca3af);margin:4px 0 8px;flex-wrap:wrap}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}' +
-    '.tekst{font-size:13px;line-height:1.5;color:var(--primary-text-color,#fff);margin:6px 0}' +
-    '.ptit{margin-top:14px;font-weight:600;color:var(--primary-text-color,#fff)}' +
-    'table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px;color:var(--primary-text-color,#fff)}' +
+  var CSS = ':host{display:block}ha-card{padding:14px 16px}.kop{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}' +
+    '.titel{font-size:18px;font-weight:600;color:var(--hbp-tekst,var(--primary-text-color,#fff))}' +
+    '.exp{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#ff9800;border:1px solid #ff9800;border-radius:10px;padding:1px 8px}' +
+    '.sub{font-size:12.5px;color:var(--hbp-gedempt,var(--secondary-text-color,#9ca3af));margin:2px 0 8px}' +
+    '.leg{display:flex;gap:16px;font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color,#9ca3af));margin:4px 0 8px;flex-wrap:wrap}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}' +
+    '.tekst{font-size:13px;line-height:1.5;color:var(--hbp-tekst,var(--primary-text-color,#fff));margin:6px 0}' +
+    '.ptit{margin-top:14px;font-weight:600;color:var(--hbp-tekst,var(--primary-text-color,#fff))}' +
+    'table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px;color:var(--hbp-tekst,var(--primary-text-color,#fff))}' +
     'th,td{padding:5px 8px;border-bottom:1px solid #ffffff14;text-align:right;font-weight:400}th:first-child,td:first-child{text-align:center;width:28px}' +
-    'td.m,th.m{text-align:left}tr.hd th{font-size:11.5px;color:var(--secondary-text-color,#9ca3af)}tr.nu td{font-weight:600}' +
-    '.up{color:#f59e0b}.down{color:#22c55e}' +
-    '.voet{font-size:11.5px;line-height:1.5;color:var(--secondary-text-color,#9ca3af);border-top:1px solid #ffffff14;margin-top:10px;padding-top:8px}' +
-    '.fl{font-size:13px;line-height:1.55;color:var(--primary-text-color,#fff);margin-top:10px}' +
+    'td.m,th.m{text-align:left}tr.hd th{font-size:11.5px;color:var(--hbp-gedempt,var(--secondary-text-color,#9ca3af))}tr.nu td{font-weight:600}' +
+    '.up{color:#ff9800}.down{color:#66bb6a}' +
+    '.voet{font-size:11.5px;line-height:1.5;color:var(--hbp-gedempt,var(--secondary-text-color,#9ca3af));border-top:1px solid #ffffff14;margin-top:10px;padding-top:8px}' +
+    '.fl{font-size:13px;line-height:1.55;color:var(--hbp-tekst,var(--primary-text-color,#fff));margin-top:10px}' +
     '.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0}' +
-    '.box{background:#ffffff0d;border-radius:12px;padding:10px 12px}.box b{display:block;font-size:22px;color:var(--primary-text-color,#fff)}' +
-    '.box span{font-size:11.5px;color:var(--secondary-text-color,#9ca3af)}' +
+    '.box{background:#ffffff0d;border-radius:12px;padding:10px 12px}.box b{display:block;font-size:22px;color:var(--hbp-tekst,var(--primary-text-color,#fff))}' +
+    '.box span{font-size:11.5px;color:var(--hbp-gedempt,var(--secondary-text-color,#9ca3af))}' +
     '.bar{height:8px;border-radius:4px;background:#ffffff14;margin:4px 0 10px;overflow:hidden}.bar i{display:block;height:100%}' +
-    '.bl{font-size:12px;color:var(--secondary-text-color,#9ca3af);display:flex;justify-content:space-between}';
+    '.bl{font-size:12px;color:var(--hbp-gedempt,var(--secondary-text-color,#9ca3af));display:flex;justify-content:space-between}';
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fill(s, o) { return s.replace(/\{(\w+)\}/g, function (m, k) { return o[k] !== undefined ? o[k] : m; }); }
 
@@ -91,7 +101,7 @@
       var sig = (s ? s.last_updated + s.state : '-') + '|' + extra + '|' + this._lng();
       if (sig === this._sig) return;
       this._sig = sig;
-      this.shadowRoot.innerHTML = '<style>' + CSS + '</style><ha-card>' + this._body(s, h) + '</ha-card>';
+      this.shadowRoot.innerHTML = '<style>' + CSS + '</style><style>ha-card{background:var(--hbp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--hbp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--hbp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card>' + this._body(s, h) + '</ha-card>';
     }
     _kop(titel, sub) {
       return '<div class="kop"><span class="titel">' + esc(titel) + '</span></div><div class="sub">' + esc(sub) + '</div>';
@@ -201,9 +211,9 @@
       var mm = Math.floor(el / 60), ss = ('0' + Math.round(el % 60)).slice(-2);
       var out = this._kop(t.kwTitel, t.kwSub);
       out += '<div class="grid3">' +
-        '<div class="box"><span>' + esc(t.gem) + '</span><b style="color:' + kleur + '">' + this._kw(gem, 1) + ' kW</b></div>' +
-        '<div class="box"><span>' + esc(t.toe) + '</span><b>' + this._kw(toe, 1) + ' kW</b></div>' +
-        '<div class="box"><span>' + esc(t.hbc) + '</span><b>' + (lim !== null && lim !== undefined && limAan ? this._kw(lim, 1) + ' kW' : esc(t.hbcUit)) + '</b></div></div>';
+        '<div class="box" style="border-left:3px solid ' + kleur + '"><span>' + esc(t.gem) + '</span><b style="color:' + kleur + '">' + this._kw(gem, 1) + ' kW</b></div>' +
+        '<div class="box" style="border-left:3px solid ' + GROEN + '"><span>' + esc(t.toe) + '</span><b>' + this._kw(toe, 1) + ' kW</b></div>' +
+        '<div class="box" style="border-left:3px solid ' + GEEL + '"><span>' + esc(t.hbc) + '</span><b>' + (lim !== null && lim !== undefined && limAan ? this._kw(lim, 1) + ' kW' : esc(t.hbcUit)) + '</b></div></div>';
       out += '<div class="bl"><span>' + esc(t.budget) + '</span><span>' + esc(fill(t.van, { a: this._num(vb, 3), b: this._num(bu, 3) })) + '</span></div>' +
         '<div class="bar"><i style="width:' + pctB + '%;background:' + kleur + '"></i></div>' +
         '<div class="bl"><span>' + esc(t.verstreken) + '</span><span>' + mm + ':' + ss + ' / 15:00</span></div>' +
@@ -218,4 +228,4 @@
   window.customCards = window.customCards || [];
   window.customCards.push({ type: 'batterijplan-piek', name: 'Batterijplan piek deze maand', description: 'Capaciteitstarief: kwartierpiek per dag en maandpieken' },
     { type: 'batterijplan-kwartier', name: 'Batterijplan lopend kwartier', description: 'Capaciteitstarief: gemiddelde tot nu, nog toegestaan, HBC-grens' });
-})();
+});

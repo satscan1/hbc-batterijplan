@@ -14,9 +14,7 @@ Het is bedoeld voor huishoudens in Nederland, Duitsland en België (Vlaanderen) 
 
 > Batterijplan is een losse, onofficiële aanvulling op HBC. Het wordt niet door de makers van HBC gemaakt of onderhouden. Vragen over Batterijplan stel je hier, niet bij HBC.
 
-<p align="center"><img src="https://raw.githubusercontent.com/satscan1/hbc-batterijplan/main/docs/images/dashboard-overview-nl.png" width="95%" alt="Batterijplan dashboard"></p>
-
-Het plaatje is gemaakt met verzonnen gegevens. De bedragen zijn voorbeeldcijfers.
+<p align="center"><img src="https://raw.githubusercontent.com/satscan1/hbc-batterijplan/main/docs/images/infographic-nl.webp" width="100%" alt="Batterijplan in tien punten"></p>
 
 1. **Live**: aan = Batterijplan stuurt HBC. Uit = schaduwmodus: het rekent mee, maar stuurt niets.
 2. **Knoppen**: Meters, Opbrengst, Rapport, Advies HBC, Instellingen en Sensoren. Elke knop opent een venster. De oranje stip op **Advies HBC** betekent dat *cheapest hrs*, *expensive hrs* of *Solar reserved for house* afwijkt van het advies (minstens 1 uur of 1 kWh); in het venster staat ook de schakelaar *HBC-instellingen automatisch*.
@@ -30,7 +28,9 @@ Het plaatje is gemaakt met verzonnen gegevens. De bedragen zijn voorbeeldcijfers
 10. **Capaciteit**: past je batterij bij je huis?
 11. **Discord** (blauw randje, rechts): opent de SatScan Discord in een nieuw tabblad.
 
-<p align="center"><img src="https://raw.githubusercontent.com/satscan1/hbc-batterijplan/main/docs/images/infographic-nl.webp" width="100%" alt="Batterijplan in tien punten"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/satscan1/hbc-batterijplan/main/docs/images/dashboard-overview-nl.png" width="95%" alt="Batterijplan dashboard"></p>
+
+Het plaatje is gemaakt met verzonnen gegevens. De bedragen zijn voorbeeldcijfers.
 
 ## Wat Batterijplan doet
 

@@ -1,5 +1,50 @@
 # Changelog
 
+## v2.5.0 — 52Hz (release, 28-12-2026)
+
+**We recommend that everyone updates:** new energy prices and contracts for 2027 (Netherlands, Belgium and Germany, 24 supplier and contract choices), and bug fixes.
+
+**New**
+- **Contract and prices:** choose your supplier and Batterijplan fills in the amounts it knows (19 choices for the Netherlands, 4 for Belgium, Germany with the EEG compensation; amounts of 22-12-2026, compare them with your own contract). An amount you fill in yourself always wins, and *Automatic again* gives it back.
+  - VAT for the Netherlands, Belgium, Germany, Austria, France, Spain and Finland. Energy tax per year for the first four, 2026 and 2027. On 1 January it switches by itself, also inside a plan that runs across the turn of the year.
+  - The rules from 1 January 2027 are in it: the end of net metering in the Netherlands, and the new amounts per supplier.
+  - Feed-in per contract: market price, market price plus an add-on, a fixed amount, a monthly index, or the purchase price without energy tax. Also a bonus (fixed hours or sunrise to sunset), a yearly limit in kWh, another amount above a number of kWh, a lowest price, a grid fee that differs per hour, and a price sensor of your own for feed-in.
+  - The country comes from Home Assistant; you can choose another one for your contract.
+- **Meters button** with the window *Live*: house, solar, grid and battery now, the power flow, and a chart of the last 5 or 30 minutes.
+- **New version message:** when the browser still has the old cards, *New version — tap to refresh* appears.
+- **Yesterday in the Report window:** measured solar, what went into and out of the battery, and how many quarters differed from HBC, with the actions that were chosen; also in the report itself. Nothing is shown for days before this update. New attribute `gisteren` on `sensor.batterijplan` (not recorded).
+- **Why this choice:** the briefing and the chart tooltip give one plain sentence per choice.
+- **Public holidays have their own off-peak switch** (`switch.batterijplan_dal_feestdagen`), separate from the weekend.
+- **Battery sensor the wrong way round:** a warning after sunset when grid, solar and battery stay below -100 W for 10 minutes and the reversed sign would add up; a solar sensor without a value (inverter off at night) counts as 0 W in this check only (status card, Sensors button, Sensors window, attribute `teken_fout`), and the switch *Reverse the battery sensor sign* (`switch.batterijplan_batterij_teken_omdraaien`, off by default).
+- **Discord button** at the far right of the button row with a blue border.
+- **Settings with tiles:** five tiles (batteries and HBC, contract and prices, meter and solar, control and rules, grid connection), one search field over all settings, *Check my installation*, and *Undo* for ten seconds after a change. Every setting is still there, with the same entity, except the capacity switch (see *Changed*).
+- **House style of the other SatScan apps** for the windows, the cards and the blue (i): dark blue with a dark theme. With a light theme nothing changes in the colours. The switch *Follow the colours of Home Assistant* (`switch.batterijplan_volg_ha_kleuren`, off by default; Settings, *Batteries and HBC*, *More*) keeps the colours of your own theme.
+- **Back button** on the report page.
+- **Measured solar in the chart:** the actual solar power up to *Now*, next to the forecast.
+- **Sunrise and sunset** at the top right of the chart.
+- **History left of *Now*:** the price, the measured charge, what happened (the bar) and the solar forecast of earlier today, next to the measured solar.
+- **Gaps in the measured solar after a restart** are filled from the history of Home Assistant.
+
+**Changed**
+- **Feed-in with all-in prices is calculated differently.** Batterijplan now first takes off the VAT, the purchase fee and the energy tax and counts from the exchange price that is left. Up to and including 2.0.0 the whole all-in price counted, which was too high. The plan can therefore feed in less, and the expected earnings are lower. Fill in the energy tax and the purchase fee, or choose your supplier. What you pay does not change.
+- **The amount for tax and purchase together is now called *Purchase fee*** (`number.batterijplan_opslag`, same entity). Existing users keep their amounts, and their energy tax starts at 0, so nothing counts twice. When you choose a supplier you first see what changes.
+- **The Today button is gone.** The window is still there: tap *Still to save*.
+- `switch.batterijplan_dal_weekend` now switches the weekend only. **An automation of your own on this switch no longer switches the public holidays;** add `switch.batterijplan_dal_feestdagen` to it if you want that. Existing users keep exactly what applied before. New Belgian installations have the weekend on and public holidays off.
+- The Plan bar shows every action, with a line under the bar where Batterijplan steers differently from HBC.
+- A block of grid charging moves to an earlier, cheaper block of the same length when the plan then costs at most half a cent more, never with less charge in the battery or above the peak limit (issue #12).
+- All windows have the same width, with *Back* and a cross at the top.
+- The window *Capacity* has the layout of the other apps.
+- **Capacity is no longer an experiment:** always on, as a normal button in the row and always in the report. The switch *Capacity experiment* (`switch.batterijplan_experiment_capaciteit`) is removed; an automation of your own on this switch no longer does anything. Everything already measured is kept, also if you had switched it off.
+
+**Fixed**
+- The plan no longer holds on to the charge in expensive hours when discharging, as HBC does, would earn more. A plan that would earn less than HBC alone now follows HBC.
+- The losses of the inverter no longer count as house use. With the batteries of HBC, Batterijplan takes their power at the grid side for the house use, the power flow and the earnings with a fixed or day and night contract. What it learned about your use corrects itself in the coming weeks.
+- While charging, the *Meters* window shows what still fits (*8.9 kWh to full*) instead of what is already in the battery.
+- The window behind *Still to save* was always in Dutch; it now follows the language of the user.
+- The card *Peak this month* showed `{mnd}` instead of the word for months.
+- *Configuration error* on the cards after opening the board: the cards now wait until the screen of Home Assistant is ready.
+- The board first showed the background of Home Assistant and only then the dark blue; now it is right from the first picture.
+
 ## 2.0.0 — Glorify (full release)
 
 All changes since the last full release 1.1.0, including everything from the test version 2.0.0-dev1. Nederlands: [WIJZIGINGEN_v2.0.0.nl.md](docs/WIJZIGINGEN_v2.0.0.nl.md) · Deutsch: [AENDERUNGEN_v2.0.0.de.md](docs/AENDERUNGEN_v2.0.0.de.md)

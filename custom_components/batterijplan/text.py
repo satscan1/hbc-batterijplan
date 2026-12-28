@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_SENSOR_BATTERY, CONF_SENSOR_EV, CONF_SENSOR_NET, CONF_SENSOR_SOLAR, CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW
+from .const import CONF_OWN_SELL, CONF_SUPPLIER, CONF_SENSOR_BATTERY, CONF_SENSOR_EV, CONF_SENSOR_NET, CONF_SENSOR_SOLAR, CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW
 from .coordinator import BatterijplanConfigEntry
 from .entity import BatterijplanEntity
 
@@ -23,11 +23,13 @@ TEXTS = (
     ("batterijplan_sensor_ev", CONF_SENSOR_EV, "mdi:ev-station"),
     ("batterijplan_sensor_zon_vandaag", CONF_SOLAR_TODAY, "mdi:weather-sunny"),
     ("batterijplan_sensor_zon_morgen", CONF_SOLAR_TOMORROW, "mdi:weather-sunset-up"),
+    ("batterijplan_eigen_prijs_teruglever", CONF_OWN_SELL, "mdi:cash-plus"),
 )
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BatterijplanConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     async_add_entities(SensorText(entry.runtime_data, *t) for t in TEXTS)
+    async_add_entities([SupplierText(entry.runtime_data, "batterijplan_leverancier", CONF_SUPPLIER, "mdi:domain")])
 
 
 class SensorText(BatterijplanEntity, TextEntity):
@@ -50,3 +52,10 @@ class SensorText(BatterijplanEntity, TextEntity):
         if value and not SENSOR_ID.match(value):
             raise ServiceValidationError(f"{value!r} is not a sensor entity id (sensor.xxx)")
         await self.coordinator.async_set_setting(self._option, value)
+
+
+class SupplierText(SensorText):
+    """The name of the energy supplier; a known one brings its own values from 1-1-2027 along (leveranciers.py)."""
+
+    async def async_set_value(self, value: str) -> None:
+        await self.coordinator.async_set_settings({self._option: value.strip()})

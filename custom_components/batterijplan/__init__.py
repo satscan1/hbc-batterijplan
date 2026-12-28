@@ -18,7 +18,9 @@ from homeassistant.helpers.typing import ConfigType
 
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, FRONTEND_URL, HBC_SELL_RESERVE, OBSOLETE_ENTITIES, STORAGE_VERSION
+from . import leveranciers
+from .const import DOMAIN, FRONTEND_URL, HBC_SELL_RESERVE, OBSOLETE_ENTITIES, STORAGE_VERSION, pin_contract, pin_off_peak
+from .contractprijs import to_store
 from .coordinator import BatterijplanConfigEntry, BatterijplanCoordinator
 from .panel import async_remove_dashboard, async_setup_dashboard
 
@@ -26,8 +28,8 @@ _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 CARDS = ("batterijplan-cards.js", "batterijplan-plan-card.js", "batterijplan-dag-card.js", "batterijplan-vandaag-cards.js", "batterijplan-capaciteit-card.js",
-         "batterijplan-piek-cards.js")
-PLATFORMS = [Platform.DATE, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH, Platform.TEXT]
+         "batterijplan-piek-cards.js", "batterijplan-instellingen-card.js", "batterijplan-meters-card.js", "batterijplan-contract-card.js")
+PLATFORMS = [Platform.BUTTON, Platform.DATE, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH, Platform.TEXT]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -38,11 +40,23 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from homeassistant.components.http import StaticPathConfig
 
     await hass.http.async_register_static_paths([StaticPathConfig(FRONTEND_URL, str(FRONTEND_DIR), True)])
+    versions = hass.data.setdefault(f"{DOMAIN}_kaarten", {})  # the cards compare these with the version the browser has loaded
     for name in CARDS:
         js = FRONTEND_DIR / name
         version = await hass.async_add_executor_job(lambda p=js: hashlib.sha256(p.read_bytes()).hexdigest()[:8])
         add_extra_js_url(hass, f"{FRONTEND_URL}/{name}?v={version}")
+        versions[name] = version
     await async_setup_dashboard(hass)  # registered early, so it exists right after a restart
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: BatterijplanConfigEntry) -> bool:
+    """1.1 -> 1.2: weekend and public holidays get their own switch. Existing users keep exactly what applies now."""
+    if entry.version == 1 and entry.minor_version < 2:
+        hass.config_entries.async_update_entry(entry, options=pin_off_peak(dict(entry.data), dict(entry.options), hass.config.country),
+                                               minor_version=2)
+    if entry.version == 1 and entry.minor_version < 3:  # 1.2 -> 1.3: the contract part of Batterijplan Pro; the prices stay what they are
+        hass.config_entries.async_update_entry(entry, options=pin_contract(dict(entry.options)), minor_version=3)
     return True
 
 
@@ -51,6 +65,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: BatterijplanConfigEntry)
     mig = coordinator.migration_options()  # v1 / first dev builds: contract, country -> Flanders switch, trial mode dropped; nothing is lost
     if mig is not None:
         hass.config_entries.async_update_entry(entry, options=mig)
+        coordinator.load_settings()
+    nieuw = leveranciers.vouw(coordinator.settings, coordinator._today().isoformat())  # from 1-1-2027: the new values of the chosen supplier, once
+    if nieuw:
+        hass.config_entries.async_update_entry(entry, options=to_store({**coordinator.settings, **nieuw}, {**entry.data, **entry.options}, nieuw))
         coordinator.load_settings()
     _remove_obsolete_entities(hass, entry)
     coordinator.apply_takeover(entry.data.get("import"))
@@ -107,6 +125,7 @@ async def _settings_changed(hass: HomeAssistant, entry: BatterijplanConfigEntry)
     c = entry.runtime_data
     old = {k: c.settings.get(k) for k in c.source_keys}
     c.load_settings()
+    c._read_own_sell()  # another sensor for the feed-in price: use it right away
     if any(old[k] != c.settings.get(k) for k in c.source_keys):
         await hass.config_entries.async_reload(entry.entry_id)
         return

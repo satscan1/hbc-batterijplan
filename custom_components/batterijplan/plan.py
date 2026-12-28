@@ -25,11 +25,12 @@ from zoneinfo import ZoneInfo
 from typing import Any
 
 try:
-    from . import donker, hbcmarks, verkoopreserve, zonmarge
+    from . import donker, hbcmarks, prices as price_calc, verkoopreserve, zonmarge
 except ImportError:  # plain import in the offline tests
     import donker
     import verkoopreserve
     import hbcmarks
+    import prices as price_calc
     import zonmarge
 
 QUARTER = 900
@@ -37,6 +38,8 @@ MIN_CHARGE_QUARTERS = 2  # grid charging in blocks of at least 30 minutes (one q
 MAX_HORIZON = 129600  # 36 hours
 BE_CAP_EUR_PER_KW_MONTH = 4.45  # Flanders capacity tariff: 53.39 EUR/kW/year / 12 (source: energiehulp.be)
 SWITCH_COST = 0.02  # EUR per change between hold (H) and discharge/sell (O/V) in the dp plan; stops flip-flopping on near-equal prices (09-11-2026)
+SHIFT_MAX_EUR = 0.005  # EUR the whole plan may become dearer by moving charge blocks to an earlier, cheaper moment (issue #12)
+SHIFT_ROUND = 0.0005 + 1e-9  # kWh: ``need`` is rounded to 3 decimals, so a charge quarter at the BE limit can be this far off (2 W)
 
 
 @dataclass
@@ -95,6 +98,26 @@ class PlanInput:
     # "O" discharges to the house, "H" keeps the charge). False = earlier behaviour (sell down to the reserve of the plan)
     sell_reserve: bool = False
     sell_then: str = "O"
+    # klus 5b: the contract part of Batterijplan Pro. With a price model (prices.PriceModel) every quarter is priced by it; None = the simple
+    # calculation with the fields above. ``fixed_feed``: feed-in under a fixed compensation, so nothing is sold from the battery (None = "de" does)
+    price_model: Any = None
+    fixed_feed: bool | None = None
+
+
+def no_selling(inp: PlanInput) -> bool:
+    """Selling from the battery is not allowed: rule off, or a fixed compensation for feed-in that earns nothing extra."""
+    fixed = inp.country.lower() == "de" if inp.fixed_feed is None else inp.fixed_feed
+    return not inp.rule_feed_in or fixed
+
+
+def grid_cost(x: dict[str, Any], net: float) -> float:
+    """Cost (EUR) of ``net`` kWh with the grid in quarter ``x``. The solar surplus may earn another price ("es") than the battery ("e")."""
+    if net > 0:
+        return net * x["b"]
+    if "es" not in x:
+        return net * x["e"]
+    solar = min(-net, max(-x["need"], 0.0))
+    return -solar * x["es"] + (net + solar) * x["e"]
 
 
 def stored_energy(soc: list[float], cutoff: list[float], nbat: int, cap: float) -> float:
@@ -144,6 +167,9 @@ def _prepare(inp: PlanInput) -> dict[str, Any]:
     fb = 0.0 if inp.all_in else opslag * (1 + inp.vat)
     bonus = 1 + inp.feed_in_bonus / 100
     delta = max(inp.delta, 0.1)
+    pm = inp.price_model
+    if pm is not None:  # what one ct/kWh of price difference is worth when buying: VAT and the factor on the market price, unless the price holds everything
+        fa = 0.01 * (1.0 if pm.basis == "all-in" else pm.factor_buy) * (1 + pm.vat if pm.basis == "excl" else 1.0)
     nbat = inp.battery_count
 
     # --- stored energy above HBC cut-off, averaged over all batteries ---
@@ -193,10 +219,13 @@ def _prepare(inp: PlanInput) -> dict[str, Any]:
                 ex = ex * bonus if (dag and ex > 0) else ex
                 if inp.country.lower() == "de":
                     ex = inp.feed_in_fixed  # fixed tariff: not the market price, no daytime bonus
+                buy, ex_sol = p * fa + fb, ex
+                if pm is not None:
+                    buy, ex, ex_sol = price_calc.prices_split(pm, t, p / 100, pv > 0)
                 lq = max(0.0, min(laadq, (inp.limit_w - w) / 1000 * 0.25)) if be_limit else laadq  # BE: charge power left under the limit
                 Qraw.append(
                     dict(
-                        t=t, p=p, m=mark, d=d, b=(p * fa + fb), e=ex, own=own[mi],
+                        t=t, p=p, m=mark, d=d, b=buy, e=ex, own=own[mi],
                         z=inp.pv.get(half, 0) if inp.solar_q is None else pv,
                         z10=pv,  # cautious estimate (the one the plan uses)
                         need=round((w / 1000 - pv) * 0.25, 3),
@@ -204,6 +233,8 @@ def _prepare(inp: PlanInput) -> dict[str, Any]:
                         lim=lim_kwh,  # kWh per quarter at the BE limit (None = no limit)
                     )
                 )
+                if abs(ex_sol - ex) > 1e-12:
+                    Qraw[-1]["es"] = ex_sol  # only when solar surplus earns another price than the battery
                 if p < mn:
                     mn = p
     Q = sorted(Qraw, key=lambda x: x["t"])
@@ -245,7 +276,7 @@ def _hbc_alone(P: dict[str, Any]) -> tuple[list[list[Any]], float, float, float]
             s2 = min(top, hs + zon)
             a = "Z"
         net = x["need"] + s2 - hs
-        c = net * x["b"] if net > 0 else net * x["e"]
+        c = grid_cost(x, net)
         if not hl:
             hk0 = c
         hk += c
@@ -265,7 +296,7 @@ def hbc_alone_step(x: dict[str, Any], s: float, top: float, laadq: float) -> tup
     else:
         s2 = min(top, s + zon)
     net = x["need"] + s2 - s
-    return (net * x["b"] if net > 0 else net * x["e"]), s2
+    return grid_cost(x, net), s2
 
 
 def _assemble(inp: PlanInput, P: dict[str, Any], engine: str, hl, hk, hk0, hs, bl, bk, bk0, bs, wear: float) -> dict[str, Any]:
@@ -295,7 +326,7 @@ def _assemble(inp: PlanInput, P: dict[str, Any], engine: str, hl, hk, hk0, hs, b
         "s_plan0": bl[0][1] if bl else None,
         "pmin_b": round(pmin_b, 5),
         # first quarter and battery data, for the separate HBC-alone battery of the value counter
-        "q0": {k: Q[0][k] for k in ("need", "b", "e", "m")} if n else None,
+        "q0": {k: Q[0][k] for k in ("need", "b", "e", "es", "m") if k in Q[0]} if n else None,
         "e0": round(P["E"], 4),
         "top": round(P["top"], 4),
         "laadq": round(P["laadq"], 4),
@@ -389,7 +420,7 @@ def _heuristic(P: dict[str, Any], inp: PlanInput, hbc_only: bool = False):
             elif a == "Z" and x["m"] == "high":
                 a = "O"  # same movement (solar surplus charges); the HBC mode for an expensive quarter
         # feed in: keep reserve for own use, only what is certainly surplus
-        if inp.rule_feed_in and inp.country.lower() != "de" and a in ("O", "Z", "H") and s2 > 0.05 and x["e"] > 0 and (not hbc_only or x["m"] == "high"):
+        if not no_selling(inp) and a in ("O", "Z", "H") and s2 > 0.05 and x["e"] > 0 and (not hbc_only or x["m"] == "high"):
             rs = s2
             rlaag = s2
             stop = False
@@ -408,7 +439,7 @@ def _heuristic(P: dict[str, Any], inp: PlanInput, hbc_only: bool = False):
                 s2 = s2 - over
                 a = "V"
         net = x["need"] + s2 - bs
-        c = net * x["b"] if net > 0 else net * x["e"]
+        c = grid_cost(x, net)
         if not bl:
             bk0 = c
         bk += c
@@ -435,7 +466,7 @@ def allowed_actions(mark: Any, inp: PlanInput, own_low: bool = False) -> list[st
             acts.remove("O")
         if not inp.rule_hold:
             acts.remove("H")
-        if (not inp.rule_feed_in or inp.country.lower() == "de") and "V" in acts:
+        if no_selling(inp) and "V" in acts:
             acts.remove("V")
         return acts
     if mark == "low":
@@ -448,7 +479,7 @@ def allowed_actions(mark: Any, inp: PlanInput, own_low: bool = False) -> list[st
             acts.remove("O")
     if not inp.rule_hold and "H" in acts:
         acts.remove("H")
-    if (not inp.rule_feed_in or inp.country.lower() == "de") and "V" in acts:  # DE: fixed tariff, selling from the battery earns nothing extra
+    if no_selling(inp) and "V" in acts:  # DE: fixed tariff, selling from the battery earns nothing extra
         acts.remove("V")
     return acts
 
@@ -474,11 +505,17 @@ def _move(a: str, s: float, need: float, top: float, laadq: float, ontlq: float,
     return max(s - ontlq, 0.0)
 
 
+def _no_wear(x: dict[str, Any]) -> float:
+    """kWh HBC alone would discharge in this quarter anyway (house need in an expensive quarter): no extra wear for the plan."""
+    return max(x["need"], 0.0) if x["m"] == "high" else 0.0
+
+
 def _cost(x: dict[str, Any], s: float, s2: float, wear: float) -> tuple[float, float]:
-    """(grid cost, wear cost) of one quarter."""
+    """(grid cost, wear cost) of one quarter. Wear only counts for discharging on top of what HBC does by itself."""
     net = x["need"] + s2 - s
-    c = net * x["b"] if net > 0 else net * x["e"]
-    return c, (s - s2) * wear if s2 < s else 0.0
+    c = grid_cost(x, net)
+    extra = s - s2 - _no_wear(x)
+    return c, extra * wear if extra > 0 else 0.0
 
 
 def _cap_pen(x: dict[str, Any], net: float) -> float:
@@ -560,6 +597,9 @@ def _dp(P: dict[str, Any], inp: PlanInput):
         x = Q[t]
         need, b, e, lq, lim, rv = x["need"], x["b"], x["e"], x["lq"], x["lim"], x.get("rv", 0.0)
         vthen = P.get("vthen", "O")
+        solar = max(-need, 0.0) if "es" in x else 0.0
+        free = _no_wear(x)  # discharge HBC does too: no wear
+        extra = x["es"] - e if "es" in x else 0.0
         for k in range(M + 1):
             acts = acts_for(t, k)
             for p in range(3):
@@ -571,7 +611,7 @@ def _dp(P: dict[str, Any], inp: PlanInput):
                         s2 = _move(a, s, need, top, lq, ontlq, rv, vthen)
                         net = need + s2 - s
                         pn = p_state(a, s, s2)
-                        v = (net * b if net > 0 else net * e) + ((s - s2) * wear if s2 < s else 0.0) + pen(p, pn) + interp(V[t + 1][k_next(a, k)][pn], s2)
+                        v = (net * b if net > 0 else net * e - (min(-net, solar) * extra if extra else 0.0)) + ((s - s2 - free) * wear if s - s2 > free else 0.0) + pen(p, pn) + interp(V[t + 1][k_next(a, k)][pn], s2)
                         if lim is not None and net > lim:
                             v += (net - lim) * 4 * BE_CAP_EUR_PER_KW_MONTH
                         if v < best:
@@ -601,7 +641,96 @@ def _dp(P: dict[str, Any], inp: PlanInput):
         k = k_next(ba, k)
         p = bp
         s = bs2
+    earlier = _earlier_charge(P, inp, [r[0] for r in bl])
+    if earlier is not None:
+        return earlier
     return bl, bk, bk0, s, bw
+
+
+def _replay(P: dict[str, Any], acts: list[str]) -> dict[str, Any]:
+    """Run an action list through the dp model. ``res`` has the form ``_dp`` returns; ``total`` is what the dp minimises
+    (grid cost, wear, capacity penalty, switch cost and end value)."""
+    s, p = P["E"], 0
+    bl: list[list[Any]] = []
+    levels: list[float] = []
+    nets: list[float] = []
+    bk = bk0 = bw = extra = 0.0
+    for x, a in zip(P["Q"], acts):
+        s2 = _move(a, s, x["need"], P["top"], x["lq"], P["ontlq"], x.get("rv", 0.0), P.get("vthen", "O"))
+        c, w = _cost(x, s, s2, P["wear"])
+        net = x["need"] + s2 - s
+        pn = 1 if a == "H" else (2 if s2 < s - 1e-9 else 0)
+        extra += _cap_pen(x, net) + (SWITCH_COST if (p, pn) in ((1, 2), (2, 1)) else 0.0)
+        if not bl:
+            bk0 = c
+        bk += c
+        bw += w
+        bl.append([a, round(s2 + P["marge"], 2), round(c, 4)])
+        levels.append(s2)
+        nets.append(net)
+        s, p = s2, pn
+    return {"res": (bl, bk, bk0, s, bw), "cost": bk, "total": bk + bw + extra + _end_val(P, s), "levels": levels, "nets": nets}
+
+
+def _shift_ok(P: dict[str, Any], old: dict[str, Any], new: dict[str, Any]) -> bool:
+    """May the shifted plan replace the plan of the dp? At most SHIFT_MAX_EUR dearer (grid cost and total), in no quarter less
+    charge than before (so no reserve, sell reserve or dark-days floor can be undercut by the shift) and no quarter newly
+    above the BE limit."""
+    if new["total"] > old["total"] + SHIFT_MAX_EUR or new["cost"] > old["cost"] + SHIFT_MAX_EUR:
+        return False
+    if any(b < a - 1e-6 for a, b in zip(old["levels"], new["levels"])):
+        return False
+    return all(x["lim"] is None or b <= max(a, x["lim"]) + SHIFT_ROUND for x, a, b in zip(P["Q"], old["nets"], new["nets"]))
+
+
+def _earlier_charge(P: dict[str, Any], inp: PlanInput, acts: list[str]):
+    """Issue #12: the dp calls two plans equal when they differ by a fraction of a cent, and then charges at the later moment.
+    Move a grid-charge block to the cheapest earlier block of the same length, as long as ``_shift_ok`` agrees. All shifts
+    together are compared with the plan of the dp, so they share one SHIFT_MAX_EUR. None = nothing to move."""
+    Q, n = P["Q"], P["n"]
+    if "L" not in acts:
+        return None
+    allowed = [allowed_actions(x["m"], inp, x.get("own", False)) for x in Q]
+    # what a quarter does when its charging moves away: solar only, otherwise hold (None: this quarter must keep charging)
+    free = [next((a for a in ("Z", "H") if a in al), None) for al in allowed]
+    old = _replay(P, acts)
+    best = None
+
+    def shifted(i: int, j: int) -> tuple[list[str], dict[str, Any]] | None:
+        size = j - i
+        price = sum(x["b"] for x in Q[i:j])
+        options = []
+        for k in range(i):
+            if all("L" in allowed[t] and (t >= i or acts[t] != "L") for t in range(k, k + size)):
+                pk = sum(x["b"] for x in Q[k:k + size])
+                if pk < price - 1e-9:
+                    options.append((round(pk, 9), k))
+        for _pk, k in sorted(options):  # cheapest first, at the same price the earliest
+            left = range(max(i, k + size), j)
+            if any(free[t] is None for t in left):
+                continue
+            na = list(acts)
+            for t in left:
+                na[t] = free[t]
+            na[k:k + size] = ["L"] * size
+            new = _replay(P, na)
+            if _shift_ok(P, old, new):
+                return na, new
+        return None
+
+    i = 0
+    while i < n:
+        if acts[i] != "L":
+            i += 1
+            continue
+        j = i
+        while j < n and acts[j] == "L":
+            j += 1
+        hit = shifted(i, j) if j - i >= MIN_CHARGE_QUARTERS else None
+        if hit:
+            acts, best = hit
+        i = j
+    return best["res"] if best else None
 
 
 def plan_heuristiek(inp: PlanInput) -> dict[str, Any]:
@@ -612,11 +741,27 @@ def plan_heuristiek(inp: PlanInput) -> dict[str, Any]:
     return _assemble(inp, P, "heuristiek", hl, hk, hk0, hs, bl, bk, bk0, bs, 0.0)
 
 
+def _peak_pen(P: dict[str, Any], rows: list[list[Any]]) -> float:
+    """BE: capacity penalty of a list of [action, charge, cost] rows; 0 without a limit."""
+    s, total = P["E"], 0.0
+    for x, r in zip(P["Q"], rows):
+        s2 = r[1] - P["marge"]
+        total += _cap_pen(x, x["need"] + s2 - s)
+        s = s2
+    return total
+
+
 def plan_dp(inp: PlanInput) -> dict[str, Any]:
     """Dynamic programming over the whole horizon with HBC-executable actions only."""
     P = _prepare(inp)
     hl, hk, hk0, hs = _hbc_alone(P)
     bl, bk, bk0, bs, bw = _dp(P, inp)
+    # safety net: a plan that earns less than HBC by itself (BE: the peak included) is not used, the plan then follows HBC
+    gain = hk - bk + _end_val(P, hs) - _end_val(P, bs) + _peak_pen(P, hl) - _peak_pen(P, bl)
+    if gain < -0.005:
+        # same movement as HBC; in an expensive quarter the mode for it is self-consumption
+        bl = [["O" if x["m"] == "high" and a == "Z" else a, lvl, c] for x, (a, lvl, c) in zip(P["Q"], hl)]
+        bk, bk0, bs, bw = hk, hk0, hs, 0.0
     return _assemble(inp, P, "dp", hl, hk, hk0, hs, bl, bk, bk0, bs, bw)
 
 

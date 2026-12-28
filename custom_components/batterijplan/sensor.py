@@ -87,6 +87,8 @@ SENSORS: tuple[BpSensorDescription, ...] = (
     BpSensorDescription(key="batterijplan_meerwaarde_periode", translation_key="batterijplan_meerwaarde_periode", icon="mdi:calendar-check",
                         native_unit_of_measurement="EUR", device_class=SensorDeviceClass.MONETARY,
                         value=lambda d: d["period"], attrs=lambda d: {"periode_start": d["period_start"]}),
+    BpSensorDescription(key="batterijplan_live", translation_key="batterijplan_live", icon="mdi:flash", native_unit_of_measurement=UnitOfPower.WATT,
+                        value=lambda d: d["live"]["state"], attrs=lambda d: {k: v for k, v in d["live"].items() if k != "state"}),
 )
 
 
@@ -99,13 +101,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: BatterijplanConfigEntry,
 # plan run). Nothing reads their history (history calls in the cards use no_attributes; statistics use the state).
 # Kept in the database on purpose: actie, hbc_actie, modus, hbc_strategie (the decisions), sinds, advice fields.
 UNRECORDED = frozenset({
-    "punten", "kw", "pmin_b", "reeks", "uitleg", "versie", "zon_vandaag", "zon_morgen", "zon_rest_vandaag",
+    "punten", "gisteren", "terug_zon", "terug", "terug_prijs", "zon_ruw", "kw", "pmin_b", "reeks", "uitleg", "versie", "zon_vandaag", "zon_morgen", "zon_rest_vandaag",
     "kosten_hbc", "kosten_plan", "lading", "start", "komend_kwartier",
     "lading_plan", "eur_live", "eur_schaduw", "eur_contract_live", "eur_contract_schaduw",
     "dag_datum", "dag_huis_kwh", "dag_zon_kwh", "dag_net_kwh", "dag_terug_kwh",
     "kwartieren_vastgehouden", "kwartieren_teruggeleverd", "kwartieren_ontladen",
-    "donker", "reserve_plan", "zon_betrouwbaar", "weekprofiel", "verkoopreserve",  # dark days, learned reserve, sell reserve, solar reliability (2.0.0): change with every plan run
+    "donker", "reserve_plan", "zon_betrouwbaar", "weekprofiel", "verkoopreserve", "teken_fout",  # dark days, learned reserve, sell reserve, solar reliability (2.0.0): change with every plan run
     "vast", "dagen", "dagen_zonder", "maanden", "verstreken_s", "verbruikt_kwh", "toegestaan_w", "hbc_grens_w",  # capacity tariff cards (2.0.0-dev1)
+    # the Meters window (2.0.0)
+    "tijd", "net_w", "zon_w", "huis_w", "ev_w", "batterij_w", "stroom", "heeft_zon", "heeft_ev", "eenheden", "rest", "historie", "kaarten",
+    "contract_nu",  # the window Contract and prices
 })
 
 
@@ -133,4 +138,4 @@ class BatterijplanSensor(BatterijplanEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        return self.native_value is not None or self.entity_description.key == "batterijplan"
+        return self.native_value is not None or self.entity_description.key in ("batterijplan", "batterijplan_live")  # the cards read the attributes

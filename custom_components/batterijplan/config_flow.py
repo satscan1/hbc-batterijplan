@@ -8,15 +8,17 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 
 from . import daluren
 from .const import ha_country
+from .contractprijs import for_new_install, to_store
 
 from .const import (
     CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAPACITY, CONF_CONTRACT_START, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE,
     CONF_FEED_IN_FIXED, CONF_FLANDERS, CONF_CAP_TARIFF, CONF_CONTRACT_TYPE, CONF_OWN_LIMIT, CONF_PRICE_DAY, CONF_PRICE_FIXED, CONF_PRICE_NIGHT, CONTRACTS, CONF_NIGHT_FROM, CONF_NIGHT_TO, CONF_TARIFF, CONF_FEED_IN_PRICE, TARIFFS,
     CONF_MARGIN, CONF_PRICES, CONF_SENSOR_BATTERY, CONF_SENSOR_EV, CONF_SENSOR_NET, CONF_SENSOR_SOLAR,
-    CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, CONF_STORAGE_FEE, CONF_VAT, DEFAULTS, DOMAIN, PRICES_ALL_IN, PRICES_RAW,
+    CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, CONF_STORAGE_FEE, CONF_VAT, DEFAULTS, DOMAIN, PRICES_ALL_IN, PRICES_INCL, PRICES_RAW,
 )
 
 SENSOR = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
@@ -49,7 +51,7 @@ def _schema(values: dict[str, Any], expert: bool, country: str | None = None) ->
         vol.Required(CONF_CAPACITY, description=sug(CONF_CAPACITY)): _number(1, 40, 0.1, "kWh"),
         vol.Required(CONF_MARGIN, description=sug(CONF_MARGIN)): _number(0, 3, 0.1, "kWh"),
         vol.Required(CONF_PRICES, description=sug(CONF_PRICES)): selector.SelectSelector(selector.SelectSelectorConfig(
-            options=[PRICES_RAW, PRICES_ALL_IN], translation_key=CONF_PRICES, mode=selector.SelectSelectorMode.DROPDOWN)),
+            options=[PRICES_RAW, PRICES_INCL, PRICES_ALL_IN], translation_key=CONF_PRICES, mode=selector.SelectSelectorMode.DROPDOWN)),
         vol.Required(CONF_STORAGE_FEE, description=sug(CONF_STORAGE_FEE)): _number(0, 0.5, "any", "EUR/kWh"),  # "any": NumberSelector rejects step < 0.001
         vol.Optional(CONF_CONTRACT_START, description=sug(CONF_CONTRACT_START)): selector.DateSelector(),
     }
@@ -151,6 +153,7 @@ def read_package(hass: HomeAssistant) -> dict[str, Any]:
 
 class BatterijplanConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+    MINOR_VERSION = 3  # 1.2: separate switch for public holidays (see async_migrate_entry); minor, so going back stays possible
 
     def __init__(self) -> None:
         self._values: dict[str, Any] = {}
@@ -176,8 +179,14 @@ class BatterijplanConfigFlow(ConfigFlow, domain=DOMAIN):
             if data[CONF_SENSOR_NET] == data[CONF_SENSOR_BATTERY]:
                 errors["base"] = "same_sensor"
             else:
-                return self.async_create_entry(title="Batterijplan", data={**DEFAULTS, **data, **({"import": self._import} if self._import else {})})
+                return self.async_create_entry(title="Batterijplan", data=self._new(data))
         return self.async_show_form(step_id="setup", data_schema=_schema(self._values, expert=False), errors=errors)
+
+    def _new(self, form: dict[str, Any]) -> dict[str, Any]:
+        """A fresh start gets the start values of the country; settings taken over from the package stay as they were (tax and purchase fee in one amount)."""
+        if self._values or self._import:
+            return {**to_store(DEFAULTS, (), ()), **form, **({"import": self._import} if self._import else {})}
+        return for_new_install(form, self.hass.config.country, dt_util.now().year)
 
     @staticmethod
     @callback
@@ -194,5 +203,6 @@ class BatterijplanOptionsFlow(OptionsFlow):
             if data[CONF_SENSOR_NET] == data[CONF_SENSOR_BATTERY]:
                 errors["base"] = "same_sensor"
             else:
-                return self.async_create_entry(data={**current, **data})
+                known = {**self.config_entry.data, **self.config_entry.options}
+                return self.async_create_entry(data=to_store({**current, **data}, known, {k for k, v in data.items() if v != current.get(k)}))
         return self.async_show_form(step_id="init", data_schema=_schema(current, expert=True, country=self.hass.config.country), errors=errors)

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 DOMAIN = "batterijplan"
 NAME = "Batterijplan"
-VERSION = "2.0.0"
+VERSION = "2.5.0"
 
 # settings (config entry options) and their defaults
 CONF_CAPACITY = "capaciteit"
@@ -21,6 +21,7 @@ CONF_CONTRACT_START = "contract_start"
 CONF_SENSOR_NET = "sensor_net"
 CONF_SENSOR_SOLAR = "sensor_zon"
 CONF_SENSOR_BATTERY = "sensor_batterij"
+CONF_BATTERY_INVERT = "batterij_teken_omdraaien"  # the battery sensor reports charging as +: reverse it everywhere
 CONF_SENSOR_EV = "sensor_ev"
 CONF_SOLAR_TODAY = "sensor_zon_vandaag"
 CONF_SOLAR_TOMORROW = "sensor_zon_morgen"
@@ -37,7 +38,44 @@ CONF_TARIFF = "tarief"  # Fixed contract: single rate (enkel) or dual rate (dubb
 CONF_FEED_IN_PRICE = "terugleverprijs_vast"  # EUR/kWh paid for feed-in under a Fixed contract (HBC has no such helper)
 CONF_NIGHT_FROM = "nacht_van"  # Day/night contract: night hours [from, to) for charging
 CONF_NIGHT_TO = "nacht_tot"
-CONF_WEEKEND = "dal_weekend"  # Day/night: weekend and public holidays off-peak all day (None = country default: NL on)
+CONF_WEEKEND = "dal_weekend"  # Day/night: Saturday and Sunday off-peak all day (None = country default: NL and BE on)
+CONF_HOLIDAYS = "dal_feestdagen"  # Day/night: public holidays off-peak all day (None = country default: NL on)
+
+# the contract part taken over from Batterijplan Pro (klus 5b): every value is neutral at its default, so an existing installation keeps its prices
+CONF_PRICE_COUNTRY = "prijs_land"  # the country the prices and the off-peak hours follow ("auto" = that of Home Assistant)
+CONF_SUPPLIER = "leverancier"
+CONF_PROFILE_DAY = "profiel_dag"  # the day (ISO) the supplier was chosen: from 1-1-2027 its new values count (leveranciers.nog)
+CONF_FIXED_KIND = "vast_soort"  # fixed contract: "vast" (one price for the term) or "variabel" (the supplier changes it per period; calculated the same)
+CONF_ENERGY_TAX = "energiebelasting"  # EUR/kWh excl. VAT; None = the amount of the year from the table below. 0.0 for who had it in the purchase fee
+CONF_PRICE_FACTOR = "marktprijs_factor"
+CONF_PRICE_FACTOR_FEED = "marktprijs_factor_terug"
+CONF_FEED_IN_MARKUP = "teruglever_opslag_pct"
+CONF_BONUS_AUTO = "bonus_auto"
+CONF_FEED_FOLLOWS = "teruglever_volgt_beurs"  # fixed contract: the feed-in price follows the market
+CONF_FEED_FACTOR = "teruglever_factor"
+CONF_FEED_ADD_CT = "teruglever_opslag_ct"  # ct/kWh
+CONF_FEED_BASIS = "teruglever_basis"
+CONF_FEED_MONTHLY = "teruglever_maandindex"
+CONF_FEE_TIER_KWH = "toeslag_trap_kwh"
+CONF_FEE_ABOVE = "toeslag_boven"
+CONF_BONUS_ON = "bonus_aan"
+CONF_BONUS_POSITIVE = "bonus_alleen_positief"
+CONF_BONUS_CAP_KWH = "bonus_max_kwh"
+CONF_BONUS_YEAR = "bonus_jaar"
+CONF_BONUS_CAP_PRICE = "bonus_max_basis"
+CONF_BONUS_BATTERY = "bonus_ook_batterij"
+CONF_FLOOR_ON = "teruglever_bodem_aan"
+CONF_FLOOR = "teruglever_bodem"
+CONF_EEG_NO_NEGATIVE = "eeg_geen_bij_negatief"
+CONF_FEED_START_KWH = "teruglever_beginstand_kwh"
+CONF_NET_ON = "nettarief_aan"
+CONF_NET_HIGH = "nettarief_hoog"
+CONF_NET_LOW = "nettarief_laag"
+CONF_NET_FROM = "nettarief_van"
+CONF_NET_TO = "nettarief_tot"
+CONF_FIXED_FEE = "vaste_kosten_maand"  # EUR a month, only kept with the contract
+CONF_OWN_SELL = "eigen_prijs_teruglever"  # optional own sensor with the feed-in prices ahead (all-in)
+CONF_SHOW_ALL = "alles_tonen"
 
 COUNTRY_NL = "nl"
 COUNTRY_DE = "de"
@@ -54,6 +92,24 @@ TARIFFS = [TARIFF_SINGLE, TARIFF_DUAL]
 
 PRICES_RAW = "kaal"
 PRICES_ALL_IN = "all-in"
+PRICES_INCL = "incl"
+PRICE_BASIS = {PRICES_RAW: "excl", PRICES_INCL: "incl", PRICES_ALL_IN: "all-in"}  # setting "Prices from HBC" -> the basis of the price model (prices.py)
+
+COUNTRY_AUTO = "auto"
+PRICE_COUNTRIES = ("nl", "be", "de", "at", "fr", "es", "fi")  # the countries with the euro whose VAT is known
+VAT_BY_COUNTRY: dict[str, float] = {"nl": 21.0, "be": 6.0, "de": 19.0, "at": 20.0, "fr": 20.0, "es": 21.0, "fi": 25.5}
+DAL_AUTO = "auto"
+DAL_OPTIONS = [DAL_AUTO, *(f"{h:02d}" for h in range(24))]
+FIXED_KINDS = ["vast", "variabel"]
+FEED_BASES = ["automatisch", "markt", "markt_opslag", "vast", "maandindex", "afname_zonder_eb"]
+SALDEREN_TOT = "2026-12-31"  # NL: the last day of saldering (the energy tax back on feed-in up to the own consumption); from 1-1-2027 never
+BONUS_YEARS = ["kalender", "contract"]
+_ENERGY_TAX: dict[str, dict[int, float]] = {  # EUR/kWh excl. VAT
+    "nl": {2026: 0.09161, 2027: 0.08802},
+    "be": {2026: 0.0422, 2027: 0.0392},
+    "de": {2026: 0.04996, 2027: 0.03721},  # the electricity tax plus the three levies
+    "at": {2026: 0.001, 2027: 0.015},
+}
 
 DEFAULTS: dict[str, object] = {
     CONF_CAPACITY: 0.0,
@@ -70,6 +126,7 @@ DEFAULTS: dict[str, object] = {
     CONF_SENSOR_NET: "",
     CONF_SENSOR_SOLAR: "",
     CONF_SENSOR_BATTERY: "",
+    CONF_BATTERY_INVERT: False,
     CONF_SENSOR_EV: "",
     CONF_SOLAR_TODAY: "",
     CONF_SOLAR_TOMORROW: "",
@@ -83,9 +140,21 @@ DEFAULTS: dict[str, object] = {
     CONF_OWN_LIMIT: 0,  # W, optional own limit (0 = none), Flanders
     CONF_NIGHT_FROM: None,  # h, start of the night (Day/night contract); None = country default (NL 23, BE 22), see daluren.py
     CONF_NIGHT_TO: None,  # h, end of the night (default 7)
-    CONF_WEEKEND: None,  # None = country default (NL on, others off)
+    CONF_WEEKEND: None,  # None = country default (NL and BE on, others off)
+    CONF_HOLIDAYS: None,  # None = country default (NL on, others off)
     CONF_FLANDERS: False,
+    CONF_PRICE_COUNTRY: COUNTRY_AUTO, CONF_SUPPLIER: "", CONF_PROFILE_DAY: "", CONF_FIXED_KIND: "vast", CONF_ENERGY_TAX: 0.0,
+    CONF_PRICE_FACTOR: 1.0, CONF_PRICE_FACTOR_FEED: 1.0, CONF_FEED_IN_MARKUP: 0.0, CONF_BONUS_AUTO: False,
+    CONF_FEED_FOLLOWS: False, CONF_FEED_FACTOR: 1.0, CONF_FEED_ADD_CT: 0.0, CONF_FEED_BASIS: "automatisch", CONF_FEED_MONTHLY: 0.0,
+    CONF_FEE_TIER_KWH: 0, CONF_FEE_ABOVE: 0.0, CONF_BONUS_ON: True, CONF_BONUS_POSITIVE: True, CONF_BONUS_CAP_KWH: 0,
+    CONF_BONUS_YEAR: "kalender", CONF_BONUS_CAP_PRICE: 0.0, CONF_BONUS_BATTERY: True, CONF_FLOOR_ON: False, CONF_FLOOR: 0.0,
+    CONF_EEG_NO_NEGATIVE: True,  # an entry from before the contract part keeps False (pin_contract)
+    CONF_FEED_START_KWH: 0, CONF_NET_ON: False, CONF_NET_HIGH: 0.0, CONF_NET_LOW: 0.0, CONF_NET_FROM: 7, CONF_NET_TO: 23,
+    CONF_FIXED_FEE: 0.0, CONF_OWN_SELL: "", CONF_SHOW_ALL: False,
 }
+
+# what "back to standard" can put back per country (service batterijplan.automatisch)
+LAND_KEYS = (CONF_PRICE_COUNTRY, CONF_VAT, CONF_ENERGY_TAX, CONF_STORAGE_FEE, CONF_FEED_IN_FEE, CONF_FEED_IN_BONUS, CONF_BONUS_ON)
 
 # Home Battery Control (HBC) entities
 HBC_PRICES = "sensor.hbc_energy_prices_data"
@@ -112,9 +181,10 @@ HBC_SETTINGS = {
 # keys of the switches (restored on start)
 SWITCH_LIVE = "batterijplan_live"
 SWITCH_HBC_AUTO = "batterijplan_hbc_auto"
-SWITCH_CAPACITY = "batterijplan_experiment_capaciteit"
 SWITCH_FLANDERS = "batterijplan_vlaanderen"
-OBSOLETE_ENTITIES = (("select", "batterijplan_land"), ("switch", "batterijplan_proefmodus"))  # of the first dev builds, removed from the registry at setup
+SWITCH_COLORS = "batterijplan_volg_ha_kleuren"
+OBSOLETE_ENTITIES = (("select", "batterijplan_land"), ("switch", "batterijplan_proefmodus"),  # of the first dev builds
+                     ("switch", "batterijplan_experiment_capaciteit"))  # capacity is always on; all of these are removed from the registry at setup
 SWITCH_RULES = {
     "laden": "batterijplan_regel_laden",
     "ontladen": "batterijplan_regel_ontladen",
@@ -158,6 +228,16 @@ def ha_country(country: object) -> str:
     return c if c in COUNTRIES else COUNTRY_NL
 
 
+def pin_off_peak(data: dict, options: dict, country: str | None) -> dict:
+    """Entries made before the separate public-holiday switch (klus 2): write down what applies to them now, so nothing changes
+    by itself. Before, one setting ruled weekend and holidays, and unset meant: on in the Netherlands, off elsewhere."""
+    merged = {**data, **options}
+    weekend = merged.get(CONF_WEEKEND)
+    weekend = ha_country(country) == "nl" if weekend is None else bool(weekend)
+    holidays = merged.get(CONF_HOLIDAYS)
+    return {**options, CONF_WEEKEND: weekend, CONF_HOLIDAYS: weekend if holidays is None else bool(holidays)}
+
+
 def migrate_options(data: dict, options: dict) -> dict | None:
     """New options for an entry of v1 / the first dev builds, or None when nothing changes. Nothing is lost:
     - contract 'dag_nacht' -> Fixed + dual rate;
@@ -173,3 +253,56 @@ def migrate_options(data: dict, options: dict) -> dict | None:
     new.pop(CONF_COUNTRY, None)
     new.pop(CONF_TRIAL, None)
     return new if new != options else None
+
+
+def pin_contract(options: dict) -> dict:
+    """Entries made before the contract part (klus 5b): a German fixed compensation was also counted at a negative market price; that stays so
+    until the user switches it. Everything else is neutral at its default."""
+    return {**options, CONF_EEG_NO_NEGATIVE: bool(options.get(CONF_EEG_NO_NEGATIVE, False))}
+
+
+def effective_country(settings: dict, country: object) -> str:
+    """The country the prices and the off-peak hours follow: the one chosen in the settings, else the country of Home Assistant (default nl)."""
+    c = str(settings.get(CONF_PRICE_COUNTRY) or COUNTRY_AUTO).lower()
+    return c if c in PRICE_COUNTRIES else str(country or "nl").lower()
+
+
+def energy_tax_table(country: object) -> dict[int, float]:
+    """year -> energy tax (EUR/kWh excl. VAT) that is known for this country."""
+    return dict(_ENERGY_TAX.get(str(country or "").lower(), {}))
+
+
+def energy_tax_follows(value: object, country: object) -> bool:
+    """Does the stored setting follow the table: empty, or the amount of a known year. Without a table for the country: no."""
+    tab = energy_tax_table(country)
+    if not tab:
+        return False
+    if value in (None, ""):
+        return True
+    try:
+        v = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+    return any(abs(v - x) <= 1e-9 for x in tab.values())
+
+
+def country_standard(country: object) -> dict:
+    """The standard of LAND_KEYS in this country (None = empty: the energy tax follows the table). The add-on and the bonus of the defaults
+    are those of a Dutch supplier; another country starts neutral."""
+    c = str(country or "").lower()
+    nl = c == COUNTRY_NL or c not in VAT_BY_COUNTRY
+    return {CONF_PRICE_COUNTRY: COUNTRY_AUTO, CONF_VAT: VAT_BY_COUNTRY.get(c, DEFAULTS[CONF_VAT]), CONF_ENERGY_TAX: None,
+            CONF_STORAGE_FEE: DEFAULTS[CONF_STORAGE_FEE], CONF_FEED_IN_FEE: DEFAULTS[CONF_FEED_IN_FEE] if nl else 0.0,
+            CONF_FEED_IN_BONUS: DEFAULTS[CONF_FEED_IN_BONUS] if nl else 0.0, CONF_BONUS_ON: nl}
+
+
+def back_to_standard(settings: dict, keys: object, country: object) -> dict:
+    """What "back to standard" writes for these settings. When the country goes back too, the standard of the country of Home Assistant counts.
+    The purchase fee and the energy tax go back together: they were one amount in earlier versions, so one alone would count double or not at all."""
+    keys = [str(k) for k in (keys or ())]  # type: ignore[union-attr]
+    if not keys or any(k not in LAND_KEYS for k in keys):
+        raise ValueError(f"not a setting that has a standard per country: {keys}")
+    if CONF_ENERGY_TAX in keys or CONF_STORAGE_FEE in keys:
+        keys = [*dict.fromkeys([*keys, CONF_STORAGE_FEE, CONF_ENERGY_TAX])]
+    std = country_standard(effective_country({} if CONF_PRICE_COUNTRY in keys else settings, country))
+    return {k: std[k] for k in keys}

@@ -79,6 +79,7 @@
     "hbc_prijzen": {
       "options": {
         "kaal": "Raw exchange price",
+        "incl": "Including VAT",
         "all-in": "All-in price"
       }
     },
@@ -130,6 +131,9 @@
       "batterijplan_meerwaarde_periode": {
         "name": "Added value this period"
       },
+      "batterijplan_live": {
+        "name": "Live power"
+      },
       "batterijplan_advies_zon_na_goedkoop_laden": {
         "name": "Advice solar after cheap charging"
       },
@@ -140,7 +144,7 @@
         "name": "HBC settings advice"
       },
       "batterijplan_capaciteitsadvies": {
-        "name": "Capacity advice (experiment)"
+        "name": "Capacity advice"
       },
       "batterijplan_piek_maand": {
         "name": "Peak this month"
@@ -152,9 +156,6 @@
     "switch": {
       "batterijplan_live": {
         "name": "Live (steers HBC)"
-      },
-      "batterijplan_experiment_capaciteit": {
-        "name": "Capacity experiment"
       },
       "batterijplan_hbc_auto": {
         "name": "Auto-adjust HBC settings"
@@ -178,10 +179,46 @@
         "name": "Rule: sell reserve automatic"
       },
       "batterijplan_dal_weekend": {
-        "name": "Weekend and public holidays off-peak"
+        "name": "Weekend off-peak"
+      },
+      "batterijplan_dal_feestdagen": {
+        "name": "Public holidays off-peak"
+      },
+      "batterijplan_batterij_teken_omdraaien": {
+        "name": "Reverse the battery sensor sign"
       },
       "batterijplan_vlaanderen": {
         "name": "Flanders (capacity tariff)"
+      },
+      "batterijplan_volg_ha_kleuren": {
+        "name": "Follow the colours of Home Assistant"
+      },
+      "batterijplan_bonus_auto": {
+        "name": "Daytime bonus: from sunrise to sunset (automatic)"
+      },
+      "batterijplan_teruglever_volgt_beurs": {
+        "name": "Feed-in follows the market (fixed contract)"
+      },
+      "batterijplan_bonus_aan": {
+        "name": "Feed-in bonus in percent: on"
+      },
+      "batterijplan_bonus_alleen_positief": {
+        "name": "Bonus only when the basis is positive"
+      },
+      "batterijplan_bonus_ook_batterij": {
+        "name": "Bonus also for power from the battery"
+      },
+      "batterijplan_teruglever_bodem_aan": {
+        "name": "Floor on the feed-in price: on"
+      },
+      "batterijplan_eeg_geen_bij_negatief": {
+        "name": "No compensation at a negative market price (new installations)"
+      },
+      "batterijplan_nettarief_aan": {
+        "name": "Time-dependent network tariff: on"
+      },
+      "batterijplan_alles_tonen": {
+        "name": "Show every block of the contract"
       }
     },
     "number": {
@@ -226,6 +263,69 @@
       },
       "batterijplan_terugleverprijs": {
         "name": "Feed-in price"
+      },
+      "batterijplan_energiebelasting": {
+        "name": "Energy tax per kWh excl. VAT (0 = already in the price)"
+      },
+      "batterijplan_marktprijs_factor": {
+        "name": "Factor on the market price (purchase)"
+      },
+      "batterijplan_marktprijs_factor_terug": {
+        "name": "Factor on the market price (feed-in)"
+      },
+      "batterijplan_teruglever_opslag_pct": {
+        "name": "Feed-in = market price plus a percentage (%, 0 = none)"
+      },
+      "batterijplan_bonus_van": {
+        "name": "Daytime from (hour)"
+      },
+      "batterijplan_bonus_tot": {
+        "name": "Daytime until (hour)"
+      },
+      "batterijplan_teruglever_vast": {
+        "name": "Fixed feed-in tariff, Germany only (EUR/kWh)"
+      },
+      "batterijplan_teruglever_maandindex": {
+        "name": "Monthly index for feed-in (EUR/kWh)"
+      },
+      "batterijplan_toeslag_trap_kwh": {
+        "name": "Add-on counts up to this feed-in per year (kWh, 0 = one add-on)"
+      },
+      "batterijplan_toeslag_boven": {
+        "name": "Add-on above that (EUR/kWh, negative = costs)"
+      },
+      "batterijplan_teruglever_factor": {
+        "name": "Feed-in: factor on the market price (1.00 = the market price)"
+      },
+      "batterijplan_teruglever_opslag_ct": {
+        "name": "Feed-in: add-on (ct/kWh, negative = deduction)"
+      },
+      "batterijplan_bonus_max_kwh": {
+        "name": "Bonus up to this feed-in per year (kWh, 0 = no limit)"
+      },
+      "batterijplan_bonus_max_basis": {
+        "name": "Bonus over the basis up to (EUR/kWh, 0 = no maximum)"
+      },
+      "batterijplan_teruglever_bodem": {
+        "name": "Feed-in price never below (EUR/kWh, 0 = never negative)"
+      },
+      "batterijplan_teruglever_beginstand_kwh": {
+        "name": "Already fed in this year before Batterijplan counted (kWh)"
+      },
+      "batterijplan_nettarief_hoog": {
+        "name": "Network tariff inside the hours (EUR/kWh excl. VAT)"
+      },
+      "batterijplan_nettarief_laag": {
+        "name": "Network tariff outside the hours (EUR/kWh excl. VAT)"
+      },
+      "batterijplan_nettarief_van": {
+        "name": "Network tariff hours: from (h)"
+      },
+      "batterijplan_nettarief_tot": {
+        "name": "Network tariff hours: until (h)"
+      },
+      "batterijplan_vaste_kosten_maand": {
+        "name": "Fixed fee per month (EUR, shown only)"
       }
     },
     "select": {
@@ -237,6 +337,104 @@
       },
       "batterijplan_tarief": {
         "name": "Rate"
+      },
+      "batterijplan_prijs_land": {
+        "name": "Country (prices and off-peak hours)",
+        "state": {
+          "auto": "Automatic (from Home Assistant)",
+          "nl": "Netherlands",
+          "be": "Belgium",
+          "de": "Germany",
+          "at": "Austria",
+          "fr": "France",
+          "es": "Spain",
+          "fi": "Finland"
+        }
+      },
+      "batterijplan_vast_soort": {
+        "name": "Fixed contract: kind",
+        "state": {
+          "vast": "Fixed (one price for the term)",
+          "variabel": "Variable (the supplier changes the price)"
+        }
+      },
+      "batterijplan_teruglever_basis": {
+        "name": "Feed-in: what you are paid on",
+        "state": {
+          "automatisch": "Automatic (follows your country)",
+          "markt": "Market price",
+          "markt_opslag": "Market price plus add-on",
+          "vast": "Fixed amount",
+          "maandindex": "Monthly index",
+          "afname_zonder_eb": "Purchase price without energy tax"
+        }
+      },
+      "batterijplan_bonus_jaar": {
+        "name": "The year of that limit",
+        "state": {
+          "kalender": "Calendar year",
+          "contract": "Contract year"
+        }
+      },
+      "batterijplan_daluren_van": {
+        "name": "Off-peak from",
+        "state": {
+          "auto": "Standard of the country",
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
+      },
+      "batterijplan_daluren_tot": {
+        "name": "Off-peak until",
+        "state": {
+          "auto": "Standard of the country",
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
       }
     },
     "date": {
@@ -262,6 +460,32 @@
       },
       "batterijplan_sensor_zon_morgen": {
         "name": "Solar forecast sensor tomorrow (optional)"
+      },
+      "batterijplan_eigen_prijs_teruglever": {
+        "name": "Own sensor feed-in price (optional; includes everything)"
+      },
+      "batterijplan_leverancier": {
+        "name": "Energy supplier"
+      }
+    },
+    "button": {
+      "batterijplan_prijs_land_automatisch": {
+        "name": "Price country: automatic again"
+      },
+      "batterijplan_btw_automatisch": {
+        "name": "VAT: automatic again"
+      },
+      "batterijplan_opslag_automatisch": {
+        "name": "Energy tax and purchase fee: automatic again"
+      },
+      "batterijplan_teruglever_toeslag_automatisch": {
+        "name": "Feed-in add-on: automatic again"
+      },
+      "batterijplan_teruglever_bonus_automatisch": {
+        "name": "Feed-in bonus: automatic again"
+      },
+      "batterijplan_bonus_aan_automatisch": {
+        "name": "Bonus on: automatic again"
       }
     }
   }

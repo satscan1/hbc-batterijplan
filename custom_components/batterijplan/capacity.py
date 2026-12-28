@@ -1,4 +1,4 @@
-"""Capacity check (experiment): how much usable battery would the expensive quarters of a day have needed?
+"""Capacity check: how much usable battery would the expensive quarters of a day have needed?
 
 Per calendar day, once the day is complete: the net house use (use minus solar) in the quarters HBC marks "high"
 is the energy the battery would have had to deliver. Next to it the day keeps a small table: what the plan earns
@@ -133,7 +133,7 @@ def advise(days: dict[str, dict[str, Any]]) -> dict[str, Any]:
     return res
 
 
-KEEP_DAYS = 5 * 366  # day records older than about 5 years are dropped (decision 14-11-2026)
+KEEP_DAYS = 5 * 366  # day records older than about 5 years are dropped
 PERIOD_ROWS = {"week": 8, "maand": 12, "kwartaal": 12, "jaar": 5}  # quarters: 3 years for the report grid  # newest first, how many periods per kind
 
 

@@ -2,19 +2,21 @@
 
 Netherlands (Selectra / Innova tariff sheets): on working days the night is 23:00-07:00; Saturday, Sunday and the
 recognised public holidays are off-peak all day. (Enexis, part of Noord-Brabant / Limburg, starts at 21:00: set the night start.)
-Belgium: no weekend rule by default; the night is 22:00-07:00, the user can change it.
+Belgium: the weekend is off-peak by default, public holidays are not; the night is 22:00-07:00, the user can change it.
+Weekend and public holidays each have their own switch (klus 2).
 
 Public holidays used for 'off-peak all day':
   NL: 1 Jan, Easter Monday, King's Day (27 Apr, 26 Apr when the 27th is a Sunday), Ascension Day, Whit Monday, 25 and 26 Dec.
   BE: 1 Jan, Easter Monday, 1 May, Ascension Day, Whit Monday, 21 Jul, 15 Aug, 1 Nov, 11 Nov, 25 Dec.
-Other countries: weekend only.
+Other countries: no public holidays (weekend only).
 """
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
 NIGHT_DEFAULT = {"nl": (23, 7), "be": (22, 7)}  # (from, to) hour; other countries use the Belgian default
-WEEKEND_DEFAULT = {"nl": True}  # weekend and public holidays off-peak all day; Belgium and others: off
+WEEKEND_DEFAULT = {"nl": True, "be": True}  # Saturday and Sunday off-peak all day; others: off
+HOLIDAY_DEFAULT = {"nl": True}  # public holidays off-peak all day; Belgium and others: off
 
 
 def default_night(country: str) -> tuple[int, int]:
@@ -23,6 +25,10 @@ def default_night(country: str) -> tuple[int, int]:
 
 def default_weekend(country: str) -> bool:
     return WEEKEND_DEFAULT.get(str(country).lower(), False)
+
+
+def default_holidays(country: str) -> bool:
+    return HOLIDAY_DEFAULT.get(str(country).lower(), False)
 
 
 def easter(year: int) -> date:
@@ -62,11 +68,12 @@ def in_night(hour: int, night_from: int, night_to: int) -> bool:
     return night_from <= hour < night_to if night_from < night_to else (hour >= night_from or hour < night_to)
 
 
-def is_dal(local: datetime, country: str, night_from: int, night_to: int, weekend: bool) -> bool:
-    """Off-peak at this local time: inside the night window, or (when ``weekend``) on a Saturday, Sunday or public holiday."""
+def is_dal(local: datetime, country: str, night_from: int, night_to: int, weekend: bool, feestdagen: bool | None = None) -> bool:
+    """Off-peak at this local time: inside the night window, on a Saturday or Sunday (``weekend``) or on a public holiday
+    (``feestdagen``; None = the same as ``weekend``)."""
     if in_night(local.hour, night_from, night_to):
         return True
-    if weekend:
-        d = local.date()
-        return d.weekday() >= 5 or d in holidays(country, d.year)
-    return False
+    d = local.date()
+    if weekend and d.weekday() >= 5:
+        return True
+    return (weekend if feestdagen is None else feestdagen) and d in holidays(country, d.year)

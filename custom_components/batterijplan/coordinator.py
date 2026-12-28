@@ -1,7 +1,9 @@
 """Coordinator: reads Home Assistant, runs plan.py, steers HBC, learns consumption, counts value."""
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
 import time
 from collections import deque
 from functools import partial
@@ -20,19 +22,21 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from . import consumption as profile
-from . import advisor, counter, daluren, donker, hbcmarks, peak, plan, reserve, solcast, steering, vastsim, verkoopreserve, weekprofiel, zonleer, zonmarge
+from . import advisor, counter, daluren, donker, feedin, geschiedenis, gisteren, hbcmarks, live, peak, plan, prices, reserve, solcast, steering, teken, terugprijs, vastsim, verkoopreserve, weekprofiel, zonleer, zonmarge
 from .const import (
     CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAPACITY, CONF_CONTRACT_START, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE, CONF_FEED_IN_FIXED,
     COUNTRY_BE, HBC_LIMIT_IMPORT_ON, HBC_LIMIT_IMPORT_W, CONF_FLANDERS, ha_country, migrate_options,
-    CONF_CAP_TARIFF, CONF_CONTRACT_TYPE, CONF_NIGHT_FROM, CONF_NIGHT_TO, CONF_OWN_LIMIT, CONF_WEEKEND, CONF_PRICE_DAY, CONF_PRICE_FIXED, CONF_PRICE_NIGHT,
+    CONF_CAP_TARIFF, CONF_CONTRACT_TYPE, CONF_NIGHT_FROM, CONF_NIGHT_TO, CONF_OWN_LIMIT, CONF_WEEKEND, CONF_HOLIDAYS, CONF_PRICE_DAY, CONF_PRICE_FIXED, CONF_PRICE_NIGHT,
     CONF_TARIFF, CONF_FEED_IN_PRICE, TARIFF_DUAL, internal_contract, CONTRACT_DAYNIGHT, CONTRACT_DYNAMIC, CONTRACT_FIXED, HBC_STRATEGY_CHARGE, HBC_STRATEGY_SELF,
-    CONF_MARGIN, CONF_PRICES, CONF_SENSOR_BATTERY, CONF_SENSOR_EV, CONF_SENSOR_NET, CONF_SENSOR_SOLAR,
-    CONF_STORAGE_FEE, CONF_VAT, DEFAULTS, DOMAIN, HBC_COUNT, HBC_DELTA, HBC_FORECAST_POINTER, HBC_MAX_ENERGY, HBC_PRICES, HBC_RESERVED, HBC_SETTINGS, HBC_STRATEGY,
+    CONF_MARGIN, CONF_PRICES, CONF_BATTERY_INVERT, CONF_SENSOR_BATTERY, CONF_SENSOR_EV, CONF_SENSOR_NET, CONF_SENSOR_SOLAR,
+    CONF_FEED_FOLLOWS, CONF_OWN_SELL, CONF_STORAGE_FEE, CONF_VAT, DEFAULTS, back_to_standard, DOMAIN, HBC_COUNT, HBC_DELTA, HBC_FORECAST_POINTER, HBC_MAX_ENERGY, HBC_PRICES, HBC_RESERVED, HBC_SETTINGS, HBC_STRATEGY,
     CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, OWN_SOLAR_SENSOR, PRICES_ALL_IN,
     RULES_DEFAULT_OFF, STORAGE_VERSION, SWITCH_RULES, VERSION, HBC_SELL_GOAL, HBC_SELL_RESERVE, HBC_SELL_THEN,
 )
+from .contractprijs import ContractPrices, to_store, with_supplier
 
 _LOGGER = logging.getLogger(__name__)
+GESCHIEDENIS_PAUZES = (60, 120, 420, 900, None)  # seconds to the next try of the fill from the history
 HBC_LABEL = {"cheapest": "cheapest hours", "expensive": "expensive hours", "solar": "solar reserved for house"}
 BAD = ("unknown", "unavailable", "none", "None", "", "nan")
 SOLCAST_FALLBACK = ["sensor.solcast_pv_forecast_forecast_today", "sensor.solcast_pv_forecast_forecast_tomorrow"]
@@ -44,7 +48,7 @@ def _fmt(v: float | None) -> str:
     return "?" if v is None else (str(int(v)) if float(v).is_integer() else f"{v:g}")
 
 
-class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+class BatterijplanCoordinator(ContractPrices, DataUpdateCoordinator[dict[str, Any]]):
     """One coordinator for the whole integration; it is push-driven (timers and state changes)."""
 
     config_entry: BatterijplanConfigEntry
@@ -53,11 +57,22 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=None)
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self.settings: dict[str, Any] = {}
+        # the contract part of Batterijplan Pro (klus 5b): kWh per day for the limits in kWh per year, your own feed-in price sensor, the check against the price of the supplier
+        self.export = feedin.ExportBook()
+        self.own_sell: dict[int, float] = {}
+        self.own_sell_state = ""
+        self.feed_check = terugprijs.Controle()
+        self._feed_check_day = ""
         self.live = False
         self.rules = {k: k not in RULES_DEFAULT_OFF for k in SWITCH_RULES}
         self.profile = profile.Profile()
         self.avg = profile.StepAverage(900)
         self.consumption_w: float | None = None
+        self.live_hist = live.History()  # the last 30 minutes for the Meters window (memory only)
+        self.dc_hist = live.History()  # the same at the battery side, only for the time until empty or full
+        self._live_view: dict[str, Any] = {"state": None}
+        self._live_view_t = 0.0
+        self._live_kind: int | None = None
         self.plan_result: dict[str, Any] = {}
         self.price_now: float | None = None
         # counter
@@ -79,10 +94,10 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.cap_advice: dict[str, Any] = {"status": "te_weinig_dagen", "dagen": 0}
         self._cap_busy = False
         self.hist: dict[str, list] = {}  # str(quarter start ts) -> [bare HBC price ct, house use W, solar W]
+        self.keuzes: dict[str, list] = {}  # per quarter the chosen actions and the measured charge, for 'yesterday' (gisteren.py)
         self.adv_days: dict[str, list] = {}  # local day -> [sum, n] of the daily 'solar reserved for house' advice
         self.hbc_advice: dict[str, Any] = {}  # result of the last daily calculation
         self.hbc_auto = False  # switch: set the three HBC settings to the advice
-        self.cap_on = True  # switch (expert): capacity experiment; off = no new days are measured, stored days are kept
         self.hbc_user: dict[str, float] = {}  # your own HBC values, remembered while auto-adjust is on
         self.avg_solar = profile.StepAverage(900)
         self._own_ctx: deque[str] = deque(maxlen=50)  # context ids of our own HBC setting writes
@@ -104,6 +119,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.zon_boek: dict[str, list] = {}  # 2.0.0: per day [solar forecast kWh (morning), measured kWh] (zonleer.py), own store
         self.reserve: dict[str, Any] = {}  # 2.0.0: learned reserve (reserve.py)
         self.week: dict[str, Any] = weekprofiel.empty()  # 2.0.0: consumption per weekday x hour + self-test, own store
+        self.herstel_zon: dict[int, float] = {}  # quarter -> solar kW read back from the recorder after a start: only drawn
         self.lading_hist: list[list[float]] = []  # [quarter ts, kWh in the battery], last 24 h: the chart under a Fixed contract
         self._vast_cache: tuple[Any, dict[str, Any]] | None = None
         self.limit_orig: dict[str, Any] | None = None  # HBC import limit as it was before we took it over (None = not ours)
@@ -115,18 +131,40 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._lim_last_write: float | None = None
         self._q_pushed = 0.0
         self.load_settings()
+        self.sign_check = teken.SignCheck()  # battery sensor the wrong way round (teken.py)
+        self._sign_of = self._sign_setup()
         self._applied = (self.contract, self.flanders, self.own_limit_w())  # what strategy / HBC limit were last applied for
         self.data = self._build_data()
 
     # ---- settings -------------------------------------------------------------------------
     def load_settings(self) -> None:
         self.settings = {**DEFAULTS, **dict(self.config_entry.data), **dict(self.config_entry.options)}
+        if getattr(self, "sign_check", None) is not None and self._sign_of != self._sign_setup():
+            self.sign_check, self._sign_of = teken.SignCheck(), self._sign_setup()  # switch or sensor changed: start again
+
+    def _sign_setup(self) -> tuple[Any, bool]:
+        return self.settings.get(CONF_SENSOR_BATTERY), bool(self.settings.get(CONF_BATTERY_INVERT))
 
     async def async_set_setting(self, key: str, value: Any) -> None:
         """Change one setting; it is stored in the config entry options (survives updates)."""
-        opts = {**self.settings, key: value}
         self.settings[key] = value
+        opts = self._to_store((key,))
+        if self._sign_of != self._sign_setup():
+            self.sign_check, self._sign_of = teken.SignCheck(), self._sign_setup()
         self.hass.config_entries.async_update_entry(self.config_entry, options=opts)
+
+    async def async_set_settings(self, values: dict[str, Any]) -> None:
+        """Change settings of the contract; with a supplier comes what belongs to it (contractprijs.with_supplier)."""
+        new = with_supplier(self.settings, values, self._today().isoformat(), self.hass.config.country)
+        self.settings = {**self.settings, **new}
+        self.hass.config_entries.async_update_entry(self.config_entry, options=self._to_store(new))
+
+    def _to_store(self, written: Any) -> dict[str, Any]:
+        return to_store(self.settings, {**self.config_entry.data, **self.config_entry.options}, written)
+
+    async def async_back_to_standard(self, keys: list[str]) -> None:
+        """These settings follow the country again (button.py)."""
+        await self.async_set_settings(back_to_standard(self.settings, keys, self.hass.config.country))
 
     @property
     def contract(self) -> str:
@@ -146,14 +184,14 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """New options for an entry of v1 / the first dev builds (contract, country, trial mode), or None. See const.migrate_options."""
         return migrate_options(dict(self.config_entry.data), dict(self.config_entry.options))
 
-    def feed_in_price(self) -> float:
-        """EUR/kWh for feed-in under a Fixed contract. HBC has no feed-in price helper, so this is our own field."""
-        return float(self.settings.get(CONF_FEED_IN_PRICE) or 0)
+    def feed_in_price(self, ts: float | None = None) -> float:
+        """EUR/kWh for feed-in under a Fixed contract, now or at ``ts``: the fixed price, or what follows the market."""
+        return self._contract_prices(time.time() if ts is None else ts)[1]
 
     @property
     def real_country(self) -> str:
-        """Country from Home Assistant (nl / be / de, anything else nl): night hours, public holidays and wording follow this."""
-        return ha_country(self.hass.config.country)
+        """Country of the contract (chosen in the settings, else from Home Assistant; nl / be / de, anything else nl): night hours, public holidays and wording follow this."""
+        return ha_country(self.price_country)
 
     @property
     def country(self) -> str:
@@ -177,14 +215,20 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def weekend_dal(self) -> bool:
-        """Weekend and public holidays off-peak all day: set by the user, else the country default (NL on)."""
+        """Saturday and Sunday off-peak all day: set by the user, else the country default (NL and BE on)."""
         v = self.settings.get(CONF_WEEKEND)
         return daluren.default_weekend(self.real_country) if v is None else bool(v)
+
+    @property
+    def holidays_dal(self) -> bool:
+        """Public holidays off-peak all day: set by the user, else the country default (NL on)."""
+        v = self.settings.get(CONF_HOLIDAYS)
+        return daluren.default_holidays(self.real_country) if v is None else bool(v)
 
     def _is_dal(self, ts: float) -> bool:
         """Off-peak at this time under the Day/night contract (night hours, weekend and public holidays)."""
         f, t = self.night_hours()
-        return daluren.is_dal(datetime.fromtimestamp(ts, self._tz()), self.real_country, f, t, self.weekend_dal)
+        return daluren.is_dal(datetime.fromtimestamp(ts, self._tz()), self.real_country, f, t, self.weekend_dal, self.holidays_dal)
 
     def own_limit_w(self) -> float:
         return max(float(self.settings.get(CONF_OWN_LIMIT) or 0), 0.0)
@@ -215,7 +259,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.profile = profile.Profile.from_dict(data.get("profile"))
             self.cnt.update({k: v for k, v in (data.get("counter") or {}).items() if k in self.cnt})
             if not self.cnt.get("alleen_live"):
-                # 14-11-2026 (decision): the total only counts what was really steered (live). A total taken over
+                # 14-11-2026: the total only counts what was really steered (live). A total taken over
                 # from the YAML package also held shadow quarters from before Live; that part is taken out once.
                 if self.cnt["total"] - self.cnt["live"] > 0:
                     self.cnt["total"] = self.cnt["live"]
@@ -224,7 +268,6 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.remembered = dict(data.get("remembered") or {})
             self.hbc_source = str(data.get("hbc_source") or "")
             self.hbc_auto = bool(data.get("hbc_auto"))
-            self.cap_on = bool(data.get("cap_on", True))
             self.hbc_user = {k: float(v) for k, v in (data.get("hbc_user") or {}).items() if k in HBC_SETTINGS}
             self.hbc_advice = dict(data.get("hbc_advice") or {})
             self.adv_days = {k: list(v) for k, v in (data.get("adv_days") or {}).items()}
@@ -236,10 +279,12 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.sell_orig = float(sr) if isinstance(sr, (int, float)) else None
             self.lading_hist = [[float(a), float(b)] for a, b in (data.get("lading_hist") or []) if isinstance(a, (int, float)) and isinstance(b, (int, float))]
             self.week = weekprofiel.load(data.get("weekprofiel"))
+            self.export = feedin.ExportBook.from_dict(data.get("terugleverteller"))
             self.zon_boek = {str(k): list(v) for k, v in (data.get("zon_boek") or {}).items() if isinstance(v, list) and len(v) == 2}
         hdata = await self._hstore.async_load()
         if hdata:
             self.hist = {str(k): list(v) for k, v in (hdata.get("q") or {}).items()}
+            self.keuzes = {str(k): list(v) for k, v in (hdata.get("g") or {}).items() if str(k).isdigit() and isinstance(v, list) and len(v) == 5}
         cdata = await self._cstore.async_load()
         if cdata:
             self.cap_days = {str(k): dict(v) for k, v in (cdata.get("days") or {}).items()}
@@ -273,6 +318,8 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._unsub.append(async_track_state_change_event(
             hass, [f"sensor.marstek_m{i}_battery_state_of_charge" for i in range(1, 5)]
             + [f"input_number.marstek_m{i}_discharging_cutoff_capacity" for i in range(1, 5)], self._soc_changed))
+        self._read_own_sell()
+        self._unsub.append(async_track_time_interval(hass, self._tick_feed_price, timedelta(seconds=300)))
         self._unsub.append(async_track_time_change(hass, self._tick_plan, minute=[14, 29, 44, 59], second=30))
         self._unsub.append(async_track_time_change(hass, self._tick_learn, minute=[0, 15, 30, 45], second=0))
         self._unsub.append(async_track_time_change(hass, self._tick_advice, hour=3, minute=10, second=0))
@@ -287,6 +334,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _started(self, _hass: HomeAssistant) -> None:
         self._sample()
+        self.hass.async_create_task(self._geschiedenis_vullen())
         await self.async_recalculate()
         self._unsub.append(async_call_later(self.hass, 180, self._catch_up))  # once a day, also after a restart
 
@@ -312,15 +360,16 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _data_to_save(self) -> dict[str, Any]:
         return {"profile": self.profile.to_dict(), "counter": self.cnt, "remembered": self.remembered, "hbc_source": self.hbc_source,
-                "hbc_auto": self.hbc_auto, "cap_on": self.cap_on, "hbc_user": self.hbc_user, "hbc_advice": self.hbc_advice, "adv_days": self.adv_days,
+                "hbc_auto": self.hbc_auto, "hbc_user": self.hbc_user, "hbc_advice": self.hbc_advice, "adv_days": self.adv_days,
                 "limit_orig": self.limit_orig, "strat_orig": self.strat_orig, "sell_orig": self.sell_orig, "lading_hist": self.lading_hist,
-                "zon_boek": self.zon_boek, "weekprofiel": self.week}
+                "zon_boek": self.zon_boek, "weekprofiel": self.week,
+                "terugleverteller": self.export.to_dict()}
 
     def _save_peaks(self) -> None:
         self._pstore.async_delay_save(self.peaks.to_dict, 30)
 
     def _save_hist(self) -> None:
-        self._hstore.async_delay_save(lambda: {"q": self.hist}, 30)
+        self._hstore.async_delay_save(lambda: {"q": self.hist, "g": self.keuzes}, 30)
 
     # ---- sources: house consumption -------------------------------------------------------
     def _float(self, entity_id: str, default: float = 0.0) -> float:
@@ -343,11 +392,67 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         net, bat = self.setting_text(CONF_SENSOR_NET), self.setting_text(CONF_SENSOR_BATTERY)
         if not (self._has_value(net) and self._has_value(bat)):
             return None
+        ac = self._netkant_w()
         w = (self._float(net) + self._float(self.setting_text(CONF_SENSOR_SOLAR))
-             + self._float(bat) - self._float(self.setting_text(CONF_SENSOR_EV)))
+             + (self._battery_sign() * self._float(bat) if ac is None else ac) - self._float(self.setting_text(CONF_SENSOR_EV)))
         return float(round(max(w, 0)))
 
+    def _hbc_mode_now(self, net: float | None) -> str | None:
+        """What HBC does now, for the Meters window. A battery at its lowest level while importing, or a full one while exporting, cannot keep the meter at 0."""
+        dyn = None
+        if self._state(HBC_STRATEGY) == "Dynamic":
+            now = time.time()
+            for p in (self.plan_result.get("punten") or [])[:2]:  # the class of this quarter; the plan runs ahead of the quarter, so it is remembered
+                if p[0] <= now < p[0] + 900:
+                    self._live_kind = p[2]
+            dyn = self._state(steering.HBC_SELECTS[steering.price_class(self._live_kind)]) if self._live_kind is not None else None
+        mode = live.hbc_mode(self._state(HBC_STRATEGY), dyn)
+        if mode == "nom" and net is not None:
+            level = self._charge_live()
+            if level is not None and level <= 0 and net > 0:
+                return "leeg"
+            nbat = int(self._float(HBC_COUNT, 0))
+            if nbat > 0 and net < 0 and all(self._float(f"sensor.marstek_m{i}_battery_state_of_charge", -1) >= 100 for i in range(1, nbat + 1)):
+                return "vol"
+        return mode
+
+    def _live_sample(self, now: float) -> None:
+        """One measurement for the Meters window (every change of a source, and every 10 s), and its figures at most every 5 s."""
+        net, bat, dc = self._net_w(), self._battery_grid_w(), self._battery_w()
+        sol_id, ev_id = self.setting_text(CONF_SENSOR_SOLAR), self.setting_text(CONF_SENSOR_EV)
+        sol, ev = self._power_w(sol_id), self._power_w(ev_id)
+        if net is None or bat is None:
+            self._live_view, self._live_view_t = {"state": None}, now
+            return
+        bat, dc = -bat + 0.0, -dc + 0.0  # here + = charging
+        use = max(net + (sol or 0.0) - bat - (ev or 0.0), 0.0)
+        nbat = int(self._float(HBC_COUNT, 0))
+        self.live_hist.modus = mode = self._hbc_mode_now(net)
+        self.live_hist.add(now, net, sol, use, bat, [bat] if nbat == 1 else [])
+        self.dc_hist.add(now, None, None, None, dc, [])
+        if 0 <= now - self._live_view_t < 5 and self._live_view["state"] is not None:
+            return
+        cap = float(self.settings[CONF_CAPACITY])
+        units = []
+        for i in range(1, nbat + 1):
+            soc = self._float(f"sensor.marstek_m{i}_battery_state_of_charge", -1)
+            lvl = plan.stored_energy([soc], [self._float(f"input_number.marstek_m{i}_discharging_cutoff_capacity", 10)], 1, cap)
+            units.append({"id": f"m{i}", "nr": i, "soc": soc if soc >= 0 else None, "bruikbaar_kwh": round(cap / nbat, 2),
+                          "nu_kwh": round(lvl / nbat, 2) if lvl >= 0 else None,
+                          "rust": abs(bat) < live.IDLE_W if nbat == 1 else None})  # HBC gives one power for all batteries together
+        mean = self.dc_hist.mean(now, lambda p: p[4])
+        level = [u["nu_kwh"] for u in units]
+        self._live_view_t = now
+        self._live_view = {
+            "state": round(use + (ev or 0.0)), "tijd": round(now), "net_w": round(net), "zon_w": None if sol is None else round(sol), "huis_w": round(use),
+            "ev_w": None if ev is None else round(ev), "batterij_w": round(bat), "stroom": live.flows(net, sol, bat, use, ev or 0.0, grid_charge=mode == "laden_net"),
+            "heeft_zon": bool(sol_id), "heeft_ev": bool(ev_id), "eenheden": units,
+            "rest": live.remaining(mean if mean is not None else dc, sum(level) if level and None not in level else None, cap),
+            "historie": self.live_hist.rows(),
+        }
+
     def _sample(self) -> None:
+        self._live_sample(time.time())
         self.consumption_w = self._consumption()
         if self.consumption_w is not None:
             self.avg.add(time.time(), self.consumption_w)
@@ -570,7 +675,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return w if w > 0 else None
 
     def _plan_input(self) -> plan.PlanInput:
-        s = self.settings
+        s = self.settings_now()
         hbc = self.hass.states.get(HBC_PRICES)
         attrs = hbc.attributes if hbc else {}
         nbat = int(self._float(HBC_COUNT, 0))
@@ -623,6 +728,8 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             sell_then=verkoopreserve.then_action(self._state(HBC_SELL_THEN)),
             profile_week=self._week_table(),
             solar_margin=True,
+            price_model=self.price_model() if self.contract == CONTRACT_DYNAMIC else None,
+            fixed_feed=self.eeg_fixed(),
         )
 
     def _learn_solar(self) -> None:
@@ -711,6 +818,9 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.exception("Batterijplan calculation failed")
             return
         self.plan_result = result if (result.get("ok") and self.settings[CONF_CAPACITY] > 0) else {}
+        if self.plan_result.get("punten"):
+            gisteren.chosen(self.keuzes, self.plan_result["punten"][0])
+            self._save_hist()
         self._update_counter()
         self.async_set_updated_data(self._build_data())
         await self.async_steer()
@@ -986,6 +1096,43 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Net grid power in W (+ = import) from the P1 sensor Batterijplan already uses."""
         return self._power_w(self.setting_text(CONF_SENSOR_NET))
 
+    def _battery_sign(self) -> float:
+        return -1.0 if self.settings.get(CONF_BATTERY_INVERT) else 1.0
+
+    def _battery_w(self) -> float | None:
+        """Battery power in W (+ = discharge), sign reversed when the switch says so; None when it has no number."""
+        w = self._power_w(self.setting_text(CONF_SENSOR_BATTERY))
+        return None if w is None else self._battery_sign() * w
+
+    def _netkant_w(self) -> float | None:
+        """The batteries of HBC at the grid side (W, + = discharge), from their ac_power (live.grid_side). None when the chosen battery sensor is
+        not one of HBC or the figure is not usable: then the battery sensor itself counts, as before."""
+        chosen = self.setting_text(CONF_SENSOR_BATTERY) or ""
+        if chosen == "sensor.house_total_battery_power":
+            nrs = list(range(1, int(self._float(HBC_COUNT, 0)) + 1))
+        else:
+            one = re.fullmatch(r"sensor\.marstek_m(\d+)_battery_power", chosen)
+            nrs = [int(one[1])] if one else []
+        w = live.grid_side([(self._power_w(f"sensor.marstek_m{i}_battery_power"), self._power_w(f"sensor.marstek_m{i}_ac_power")) for i in nrs])
+        return None if w is None else self._battery_sign() * w
+
+    def _battery_grid_w(self) -> float | None:
+        """Battery power in W at the grid side when known, else as the battery sensor says (for everything that is compared with the grid)."""
+        w = self._battery_w()
+        if w is None:
+            return None
+        ac = self._netkant_w()
+        return w if ac is None else ac
+
+    def _sign_step(self, ts: float) -> None:
+        """Every 10 s: does the battery sensor measure the wrong way round? Only after sunset (teken.py). A solar sensor without
+        a value counts as 0 W here (many inverters are off at night), and only here; grid and battery must have a value."""
+        sun = self.hass.states.get("sun.sun")
+        solar_id = self.setting_text(CONF_SENSOR_SOLAR)
+        solar = (self._power_w(solar_id) or 0.0) if solar_id else 0.0
+        if self.sign_check.observe(ts, sun is not None and sun.state == "below_horizon", self._net_w(), solar, self._battery_w()):
+            self.async_set_updated_data(self._build_data())
+
     def _target(self) -> float:
         self.peaks.roll(peak.month_key(time.time(), self._tz()))
         return peak.target_limit(self.peaks.peak_now(), self.own_limit_w())
@@ -993,7 +1140,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _quarter_observe(self, ts: float) -> bool:
         """Feed the quarter accumulators. Finished quarters: peaks (BE) and the value of the battery at the contract
         price (Fixed / Day-night). True when a quarter ended."""
-        net, bat = self._net_w(), self._power_w(self.setting_text(CONF_SENSOR_BATTERY))
+        net, bat = self._net_w(), self._battery_grid_w()
         vals = {"net": net, "imp": None if net is None else max(net, 0.0),
                 "nb": None if (net is None or bat is None) else net + bat,  # grid without the battery: + discharge, - charge
                 "dis": None if bat is None else max(bat, 0.0), "chg": None if bat is None else max(-bat, 0.0),
@@ -1005,16 +1152,35 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if avg is not None:
                     self.peaks.record(q["start"], max(avg, 0.0), self._tz(), None if avg_nb is None else max(avg_nb, 0.0))
                     self._save_peaks()
+            self._count_feed_in(q)
             if self.contract != CONTRACT_DYNAMIC:
                 self._add_contract_value(q)
         return bool(done)
 
+    def _count_feed_in(self, q: dict[str, Any]) -> None:
+        """kWh fed in and taken from the grid per day, for the limits in kWh per year (feedin.py)."""
+        imp, exp = peak.channel_kwh(q, "imp"), peak.channel_kwh(q, "exp")
+        day = datetime.fromtimestamp(q["start"], self._tz()).date().isoformat()
+        if exp is not None:
+            self.export.add(day, exp)
+        if imp is not None:
+            self.export.add_import(day, imp)
+        if imp is not None or exp is not None:
+            self._store.async_delay_save(self._data_to_save, 30)
+
+    def _contract_prices(self, start_ts: float) -> tuple[float, float]:
+        """(buy, feed-in) EUR/kWh of the Fixed or Day/night contract at the time of a quarter."""
+        t = prices.quarter_start(start_ts)
+        raw = None
+        if self.settings.get(CONF_FEED_FOLLOWS):  # feed-in follows the market: the bare HBC price of that quarter, when HBC lists it
+            row = self.hist.get(str(t))
+            raw = float(row[0]) / 100 if row and row[0] is not None else None
+        buy, _sell, solar = prices.prices_split(self.price_model(), t, raw)
+        return buy, solar
+
     def _contract_price(self, start_ts: float) -> float:
         """EUR/kWh of the Fixed or Day/night contract at the time of a quarter."""
-        s = self.settings
-        if self.contract == CONTRACT_FIXED:
-            return float(s.get(CONF_PRICE_FIXED) or 0)
-        return float(s.get(CONF_PRICE_NIGHT) or 0) if self._is_dal(start_ts) else float(s.get(CONF_PRICE_DAY) or 0)
+        return self._contract_prices(start_ts)[0]
 
     def _add_contract_value(self, q: dict[str, Any]) -> None:
         """Fixed / Day-night: add what the battery earned in this quarter to the counter ('live' when Live is on, else 'shadow')."""
@@ -1022,7 +1188,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if dis is None or chg is None or imp is None:
             return
         exp = peak.channel_kwh(q, "exp") or 0.0
-        v = peak.energy_value(dis, chg, imp, self._contract_price(q["start"]), exp, self.feed_in_price())
+        v = peak.energy_value(dis, chg, imp, self._contract_price(q["start"]), exp, self.feed_in_price(q["start"]))
         c = self.cnt
         day = datetime.fromtimestamp(q["start"], self._tz()).date().isoformat()  # self-consumption via the battery, per calendar day
         cd = c.get("contract_dag") or {}
@@ -1046,18 +1212,21 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @callback
     def _net_changed(self, _event: Event) -> None:
-        if self.flanders or self.contract != CONTRACT_DYNAMIC:
-            self._quarter_observe(time.time())
+        self._quarter_observe(time.time())
 
     async def _tick_quarter(self, _now: datetime) -> None:
-        """Every 10 s: keep the quarter figures (BE: peaks and the HBC limit; Fixed / Day-night: value of the battery),
+        """Every 10 s: keep the quarter figures (kWh fed in; BE: peaks and the HBC limit; Fixed / Day-night: value of the battery),
         refresh the cards at most every 30 s."""
         t = time.time()
+        self._sign_step(t)
+        shown = self._live_view_t
+        self._live_sample(t)
+        if self._live_view_t != shown:
+            self.async_set_updated_data(self._build_data())
         if not self.flanders:
             if self.limit_orig is not None:
                 await self._limit_step(t)  # no longer BE: give the HBC limit back
-            if self.contract != CONTRACT_DYNAMIC:
-                self._quarter_observe(t)
+            self._quarter_observe(t)
             return
         new_q = self._quarter_observe(t)
         await self._limit_step(t, force=new_q)
@@ -1068,8 +1237,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _tick_quarter_edge(self, _now: datetime) -> None:
         """Quarter change: back to the target limit right away."""
         t = time.time()
-        if self.flanders or self.contract != CONTRACT_DYNAMIC:
-            self._quarter_observe(t)
+        self._quarter_observe(t)
         if self.flanders:
             await self._limit_step(t, force=True)
             self._q_pushed = t
@@ -1197,6 +1365,71 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._save_now()
         self.async_set_updated_data(self._build_data())
 
+    def _past_solar(self, first: int) -> list[list[float]]:
+        """[quarter ts, measured solar kW] of every stored quarter from ``first``; empty without a solar sensor."""
+        if not self.setting_text(CONF_SENSOR_SOLAR):
+            return []
+        uit = {t: kw for t, kw in self.herstel_zon.items() if t >= first}
+        uit.update({int(k): round(v[2] / 1000, 2) for k, v in self.hist.items() if int(k) >= first and len(v) > 2 and v[2] is not None})
+        return [[t, kw] for t, kw in sorted(uit.items())]
+
+    async def _geschiedenis_vullen(self, poging: int = 0) -> None:
+        """After a start: read the solar power of the quarters that were not measured back from the history of Home Assistant
+        (as Batterijplan Pro does): at once, after 1, 3, 10 and 25 minutes, sooner again when it did not work. Only drawn."""
+        sol = self.setting_text(CONF_SENSOR_SOLAR)
+        if not sol:
+            return
+        pauze = GESCHIEDENIS_PAUZES[poging] if poging < len(GESCHIEDENIS_PAUZES) else None
+        gelukt = False
+        try:
+            from homeassistant.components.recorder import get_instance, history
+            inst = get_instance(self.hass)
+            await asyncio.wait_for(asyncio.shield(inst.async_db_connected), 60)
+            now = time.time()
+            van, eind = dt_util.utc_from_timestamp(now - 24 * 3600 - 1800), dt_util.utc_from_timestamp(now)
+            raw = await inst.async_add_executor_job(
+                lambda: history.get_significant_states(self.hass, van, eind, [sol], include_start_time_state=True,
+                                                       significant_changes_only=False, minimal_response=False, no_attributes=False))
+            gemeten = {int(k) for k, v in self.hist.items() if len(v) > 2 and v[2] is not None}
+            self.herstel_zon = geschiedenis.zon_kwartieren(geschiedenis.reeks((raw or {}).get(sol)), now - 24 * 3600, now, gemeten)
+            gelukt = True
+            self._vast_cache = None
+            self.async_set_updated_data(self._build_data())
+        except Exception:  # noqa: BLE001 - only a drawing aid
+            _LOGGER.debug("Batterijplan: the solar history could not be read yet (try %s)", poging + 1, exc_info=True)
+        if pauze is not None:
+            async def _opnieuw(_now: Any) -> None:
+                await self._geschiedenis_vullen(poging + 1)
+
+            self._unsub.append(async_call_later(self.hass, pauze if gelukt else min(pauze, 30), _opnieuw))
+
+    def _verleden(self) -> dict[str, list]:
+        """The last 24 h left of "Now" in the dynamic chart, as in Batterijplan Pro. ``terug``: [quarter, kWh at its start, action of
+        the plan; "S" = it was solar only and the charge rose]. ``terug_prijs``: [quarter, bare price ct]. ``zon_ruw``: [quarter,
+        forecast solar kW] of today."""
+        if self.contract != CONTRACT_DYNAMIC:
+            return {"terug": [], "terug_prijs": [], "zon_ruw": []}
+        nu_q = int(time.time() // 900) * 900
+        niveau = {int(a): b for a, b in self.lading_hist}
+        live = self._charge_live()
+        if live is not None:
+            niveau.setdefault(nu_q, live)
+        _pv10, pv = self._solcast()
+        dag = int(dt_util.start_of_local_day().timestamp())
+        terug, prijs = [], []
+        for t in range(nu_q - 96 * 900, nu_q, 900):
+            kwh, keuze = niveau.get(t), self.keuzes.get(str(t))
+            actie = keuze[1] if keuze else None
+            if actie == "Z" and kwh is not None and niveau.get(t + 900) is not None and niveau[t + 900] - kwh > 0.03:
+                actie = "S"
+            if kwh is not None or actie:
+                terug.append([t, None if kwh is None else round(kwh, 2), actie])
+            row = self.hist.get(str(t))
+            if row and row[0] is not None:
+                prijs.append([t, row[0]])
+        zon = [[t, round(pv[t // 1800 * 1800], 2)] for t in range(dag, nu_q, 900) if t // 1800 * 1800 in pv]
+        return {"terug": terug, "terug_prijs": prijs, "zon_ruw": zon}
+
     def _vast_view(self) -> dict[str, Any] | None:
         """Fixed contract (single or dual rate): what the main screen shows instead of the plan: price now, the rates, the next
         change between normal and off-peak, the strategy HBC should be on, the sun forecast and the battery level around now.
@@ -1204,9 +1437,10 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self.contract == CONTRACT_DYNAMIC:
             return None
         now = time.time()
-        s = self.settings
+        s = self.settings_now()
         key = (int(now // 60), self.contract, s.get(CONF_PRICE_FIXED), s.get(CONF_PRICE_DAY), s.get(CONF_PRICE_NIGHT), s.get(CONF_FEED_IN_PRICE),
-               self.night_hours(), self.weekend_dal, self.flanders, len(self.lading_hist), s.get(CONF_CAPACITY), self._float(HBC_DELTA, 6.0))
+               self.night_hours(), self.weekend_dal, self.holidays_dal, self.flanders, len(self.lading_hist), s.get(CONF_CAPACITY), self._float(HBC_DELTA, 6.0),
+               self.feed_in_price(now))
         if self._vast_cache is not None and self._vast_cache[0] == key:
             return self._vast_cache[1]
         dual = self.contract == CONTRACT_DAYNIGHT
@@ -1237,10 +1471,10 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             laden = {"actief": reason in ("loont", "vlaanderen"), "reden": reason, "verschil_ct": diff, "drempel_ct": self._float(HBC_DELTA, 6.0)}
         out = {
             "tarief": "dubbel" if dual else "enkel", "prijs_normaal": p_normal, "prijs_dal": p_off,
-            "prijs_nu": p_off if dal_now else p_normal, "dal_nu": dal_now, "volgende_wissel": nxt, "weekend": self.weekend_dal,
+            "prijs_nu": p_off if dal_now else p_normal, "dal_nu": dal_now, "volgende_wissel": nxt, "weekend": self.weekend_dal, "feestdagen": self.holidays_dal,
             "nacht_van": self.night_hours()[0], "nacht_tot": self.night_hours()[1], "terugleverprijs": self.feed_in_price(),
             "strategie": HBC_STRATEGY_CHARGE if (dual and self._night_charge_ok(now)) else HBC_STRATEGY_SELF,
-            "vlaanderen": self.flanders, "kwartieren": rows, "lading": hist,
+            "vlaanderen": self.flanders, "kwartieren": rows, "lading": hist, "zon_gemeten": self._past_solar(first),
             "laden": laden, "sim": sim, "tijdlijn": summary, "niveau_nu": level_now, "capaciteit": float(self.settings[CONF_CAPACITY]),
         }
         self._vast_cache = (key, out)
@@ -1446,6 +1680,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """At a quarter boundary: store the measured house use and solar of the quarter that just ended."""
         q = int(time.time() + 30) // 900 * 900 - 900
         row = self.hist.setdefault(str(q), [None, None, None])
+        gisteren.measured(self.keuzes, q, self._charge_live(), time.time())
         if house_w is not None:
             row[1] = round(house_w)
         if self.setting_text(CONF_SENSOR_SOLAR):
@@ -1490,7 +1725,7 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_calc_capacity(self) -> None:
         """Once a day (just after midnight) and at start: add the complete calendar days that are not in the table yet."""
-        if self._cap_busy or not self.cap_on:
+        if self._cap_busy:
             return
         self._cap_busy = True
         try:
@@ -1617,14 +1852,6 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._set_helper(key, val, "your own value, auto-adjust off")
         self.hbc_user = {}
 
-    async def async_set_cap_on(self, on: bool) -> None:
-        """Capacity experiment on/off (expert). Off only stops measuring new days; every stored day is kept."""
-        was, self.cap_on = self.cap_on, on
-        self._save_now()
-        self.async_set_updated_data(self._build_data())
-        if on and not was:
-            self.hass.async_create_task(self.async_calc_capacity())
-
     async def async_set_hbc_auto(self, on: bool) -> None:
         was, self.hbc_auto = self.hbc_auto, on
         if on and not was:
@@ -1679,7 +1906,12 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "actie": pts[0][5] if pts else None, "hbc_actie": pts[0][3] if pts else None,
                 "modus": "live" if (self.live and (self.hbc_dynamic or self.contract != CONTRACT_DYNAMIC)) else "schaduw",
                 "contract": self.contract, "vast": self._vast_view(),
+                "terug_zon": self._past_solar(int(time.time() // 900) * 900 - 96 * 900) if self.contract == CONTRACT_DYNAMIC else [],
+                **self._verleden(),
                 "hbc_strategie": st.state if st else None, "versie": VERSION,
+                "gisteren": gisteren.points(self.keuzes, self.hist, time.time(), self._tz()) if self.contract == CONTRACT_DYNAMIC else [],
+                "contract_nu": self.contract_view(),
+                "teken_fout": self.sign_check.warn,  # the battery sensor probably measures the wrong way round
                 "zon_vandaag": sol["vandaag"], "zon_morgen": sol["morgen"], "zon_rest_vandaag": sol["rest"],
                 "donker": {k: v for k, v in self.donker.items() if k != "dagen_info"} or None,  # 2.0.0: dark days after the price horizon
                 "reserve_plan": self.reserve or None,  # 2.0.0: learned reserve (kwh, eigen, geleerd, betrouwbaar)
@@ -1702,14 +1934,56 @@ class BatterijplanCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "colour": profile.colour(p.dagen, pct),
             "advice": self._advice(),
             "hbc_advice": self._hbc_advice_view(),
-            "capaciteit": {**self.cap_advice, "aan": self.cap_on},
+            "capaciteit": {**self.cap_advice, "aan": True},
             "hbc_solar": self._hbc_solar(),
             "counter": dict(self.cnt),
             "period": period,
             "period_start": start.isoformat(),
             "piek": self._piek_view(),
             "kwartier": self._kwartier_view(),
+            "live": {**self._live_view, "kaarten": self.hass.data.get(f"{DOMAIN}_kaarten") or {}},
         }
+
+    # ---- the feed-in price: your own sensor and the check against the supplier (from Batterijplan Pro)
+    def _read_own_sell(self) -> bool:
+        """Read the own feed-in price sensor; True when its prices or its state changed."""
+        eid = self.setting_text(CONF_OWN_SELL)
+        st = self.hass.states.get(eid) if eid else None
+        old = (self.own_sell, self.own_sell_state)
+        self.update_own_sell(eid, dict(st.attributes) if st is not None and st.state != "unavailable" else None, time.time())
+        return old != (self.own_sell, self.own_sell_state)
+
+    @callback
+    def _tick_feed_price(self, _now: datetime) -> None:
+        """Every 5 minutes."""
+        if self._read_own_sell():
+            self.request_recalculate()
+        try:
+            self._check_feed_price()
+        except Exception:  # noqa: BLE001 - a check must never stop the steering
+            _LOGGER.debug("Batterijplan: check of the feed-in price failed", exc_info=True)
+
+    def _check_feed_price(self) -> None:
+        """Compare the feed-in price the supplier's own integration shows with our calculation (terugprijs.py)."""
+        reg = er.async_get(self.hass)
+        self.feed_check.sensor = eid = terugprijs.zoek([(e.entity_id, e.unique_id or "", e.translation_key or "") for e in reg.entities.values()
+                                                        if e.domain == "sensor" and not e.disabled_by])
+        st = self.hass.states.get(eid) if eid else None
+        if st is None:
+            return
+        now, raw, bonus = time.time(), self._price_now(), st.attributes.get("bonus_active")
+        self.feed_check.add(now, terugprijs.getal(st.state), self.own_feed_price(now, raw, bool(bonus) if bonus is not None else True), self.saldering_now(now, raw))
+        res, day = self.feed_check.status(), self._today().isoformat()
+        if res["blijvend"] and self._feed_check_day != day:
+            self._feed_check_day = day
+            _LOGGER.warning("Batterijplan: the feed-in price of the supplier (%s ct) differs %s ct from Batterijplan's own calculation; check the contract settings",
+                            res["leverancier_ct"], res["gem_verschil_ct"])
+
+    def contract_view(self) -> dict[str, Any]:
+        """What the window Contract and prices shows next to the settings."""
+        return {"land": self.price_country, "energiebelasting": self.energy_tax_now(), "teruglever_kwh_jaar": round(self.feed_in_kwh_year(self._today()), 1),
+                "eigen_teruglever": self.own_sell_state, "terugprijs": self.feed_check.status() if self.feed_check.sensor else None,
+                **self.contract_now(time.time(), self._price_now())}
 
     def _price_now(self) -> float | None:
         st = self.hass.states.get(HBC_PRICES)
